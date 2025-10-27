@@ -22,7 +22,7 @@ from eureka_ml_insights.models import (
     TestModel,
     OfflineFileModel
 )
-from eureka_ml_insights.models.models import AzureOpenAIModel
+
 
 from .config import ModelConfig
 
@@ -73,6 +73,18 @@ TOGETHER_DEEPSEEK_R1_Distill_Llama_70B_CONFIG = ModelConfig(
         # high max token limit for deep seek
         # otherwise the answers may be cut in the middle
         "max_tokens": 65536
+    },
+)
+
+# Together Qwen models
+TOGETHER_QWEN2_5_7B_INSTRUCT_CONFIG = ModelConfig(
+    TogetherModel,
+    {
+        "model_name": "Qwen/Qwen2.5-7B-Instruct",
+        "secret_key_params": TOGETHER_SECRET_KEY_PARAMS,
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "max_tokens": 4096,
     },
 )
 
@@ -399,6 +411,51 @@ VLLM_QWEN3_CONFIG = ModelConfig(
         "temperature": 0.6,
         "top_p": 0.95,
         "max_tokens": 32768,
+    },
+)
+
+# Qwen models via local vLLM (auto-deploy if not running).
+# Adjust tensor_parallel_size/num_servers as needed.
+QWEN2_5_7B_INSTRUCT_LOCAL_VLLM_CONFIG = ModelConfig(
+    LocalVLLMModel,
+    {
+        # Text-only instruct model
+        "model_name": "Qwen/Qwen2.5-7B-Instruct",
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "max_tokens": 8192,
+        # set TP for multi-GPU if available
+        "tensor_parallel_size": 1,
+        # allow remote code when needed by some Qwen repos
+        "trust_remote_code": True,
+    },
+)
+
+QWEN2_5_VL_7B_INSTRUCT_LOCAL_VLLM_CONFIG = ModelConfig(
+    LocalVLLMModel,
+    {
+        # Vision-language instruct model (needed for spatial map/maze with images)
+        "model_name": "Qwen/Qwen2.5-VL-7B-Instruct",
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "max_tokens": 8192,
+        "tensor_parallel_size": 1,
+        "trust_remote_code": True,
+    },
+)
+
+# Variant that connects to an already-running vLLM server at port 8000 (no auto-deploy).
+QWEN2_5_7B_INSTRUCT_LOCAL_VLLM_PORT8000_CONFIG = ModelConfig(
+    LocalVLLMModel,
+    {
+        "model_name": "Qwen/Qwen2.5-7B-Instruct",
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "max_tokens": 8192,
+        "tensor_parallel_size": 1,
+        "trust_remote_code": True,
+        # When ports are provided, we'll only connect to healthy servers and skip auto-deploy
+        "ports": ["8000"],
     },
 )
 

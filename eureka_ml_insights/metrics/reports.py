@@ -7,7 +7,7 @@ import pandas as pd
 from pycocotools.coco import COCO
 from pycocotools.cocoeval import COCOeval
 
-from eureka_ml_insights.data_utils import JsonReader
+from typing import Any
 
 
 class Aggregator:
@@ -372,7 +372,7 @@ class ValueFilteredAggregator(Aggregator):
 class CocoDetectionAggregator(Aggregator):
     """This class uses the coco tools to calculated AP50 for the provided detections."""
 
-    def __init__(self, column_names, output_dir, target_coco_json_reader: JsonReader):
+    def __init__(self, column_names, output_dir, target_coco_json_reader: Any):
         """
         args:
             column_names: Single column (pass as a list to conform with superclass), that indicates which column has the detection results

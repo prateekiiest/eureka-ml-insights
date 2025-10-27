@@ -11,7 +11,7 @@ from eureka_ml_insights.configs.config import (
     DataSetConfig,
     PromptProcessingConfig,
 )
-from eureka_ml_insights.data_utils import JinjaPromptTemplate
+from eureka_ml_insights.data_utils.prompt_processing import JinjaPromptTemplate
 
 from .data_processing import DataProcessing
 from .reserved_names import INFERENCE_RESERVED_NAMES

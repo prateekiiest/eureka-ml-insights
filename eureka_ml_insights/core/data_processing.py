@@ -7,7 +7,7 @@ from eureka_ml_insights.configs.config import (
     DataProcessingConfig,
     DataSetConfig,
 )
-from eureka_ml_insights.data_utils import NumpyEncoder
+from eureka_ml_insights.data_utils.encoders import NumpyEncoder
 
 """
 This module defines a data processing pipeline component and integrates reserved name handling for data outputs.

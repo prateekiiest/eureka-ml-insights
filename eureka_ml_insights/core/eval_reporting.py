@@ -4,8 +4,8 @@ import json
 import os
 
 from eureka_ml_insights.configs.config import DataSetConfig
-from eureka_ml_insights.data_utils import NumpyEncoder
-from eureka_ml_insights.metrics import Reporter
+from eureka_ml_insights.data_utils.encoders import NumpyEncoder
+from eureka_ml_insights.metrics.reports import Reporter
 
 from .pipeline import Component
 

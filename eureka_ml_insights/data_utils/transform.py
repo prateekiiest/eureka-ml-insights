@@ -7,7 +7,10 @@ from typing import Dict, List
 
 import numpy as np
 import pandas as pd
-import tiktoken
+try:
+    import tiktoken  # type: ignore
+except Exception:  # pragma: no cover - optional dependency during tests
+    tiktoken = None
 
 from eureka_ml_insights.configs.config import ModelConfig
 from eureka_ml_insights.models import (
@@ -394,6 +397,10 @@ class TokenCounterTransform(MultiColumnTransform):
         returns:
             dataframe: the dataframe with the token count column added.
         """
+        if tiktoken is None:
+            raise ImportError(
+                "tiktoken is required for TokenCounterTransform but is not installed in this environment."
+            )
         self.validate(df)
         encoding = tiktoken.get_encoding(encoding)
         for column in self.columns:
@@ -546,3 +553,127 @@ class ExtractUsageTransform:
         if not pd.isna(row[self.usage_column]) and usage_completion_read_col in row[self.usage_column]:
             return row[self.usage_column][usage_completion_read_col]
         return np.nan
+
+
+@dataclass
+class SlashStepVerifierTransform(DFTransformBase):
+    """
+    Verifies slash-delimited steps in the model output after each step using a simple metric.
+
+    - Splits the `model_output` by `step_delimiter` (default '/') into incremental prefixes.
+    - After each step, applies the provided `metric_class` (e.g., SubstringExistsMatch) against `ground_truth`.
+    - Writes per-step trace to `verification_trace` and a final `verification_result` as the first step that is correct,
+      else 'incorrect' if none match; returns 'none' when `is_valid` is False.
+
+    This is a lightweight verifier suitable for small, non-reasoning tasks where the correct target is a substring
+    that should appear in the cumulative steps; it does not simulate environment dynamics.
+
+    Args:
+        step_delimiter: str separator between steps, default '/'
+        model_output_col: column containing the model output
+        target_col: column containing the ground truth target to verify against
+        is_valid_col: column indicating if the model output is valid
+        metric_class: ClassicMetric subclass to use for verification (default SubstringExistsMatch)
+        trace_col: output column to store the per-step verification trace
+        result_col: output column to store the final verification result
+    """
+
+    step_delimiter: str = "/"
+    model_output_col: str = "model_output"
+    target_col: str = "ground_truth"
+    is_valid_col: str = "is_valid"
+    metric_class: type = None
+    trace_col: str = "verification_trace"
+    result_col: str = "verification_result"
+
+    def __post_init__(self):
+        # Lazy import to avoid circular dependencies
+        from eureka_ml_insights.metrics.metrics_base import ClassicMetric, SubstringExistsMatch
+
+        if self.metric_class is None:
+            self.metric_class = SubstringExistsMatch
+        # Basic validation that provided metric_class conforms
+        if not issubclass(self.metric_class, ClassicMetric):
+            raise ValueError("metric_class must be a subclass of ClassicMetric")
+
+    def transform(self, df: pd.DataFrame) -> pd.DataFrame:
+        # No-op if required columns are missing; raise for clarity
+        required = {self.model_output_col, self.target_col, self.is_valid_col}
+        missing = required - set(df.columns)
+        if missing:
+            raise ValueError(f"Missing required columns for SlashStepVerifierTransform: {missing}")
+
+        # Instantiate metric per transform run
+        metric = self.metric_class(model_output_col=self.model_output_col)
+
+        trace_list = []
+        results = []
+
+        for _, row in df.iterrows():
+            if not bool(row.get(self.is_valid_col, True)):
+                trace_list.append([])
+                results.append("none")
+                continue
+
+            output = row.get(self.model_output_col)
+            target = row.get(self.target_col)
+
+            # Normalize types
+            output = "" if output is None else str(output)
+            target = "" if target is None else str(target)
+
+            steps = [s.strip() for s in output.split(self.step_delimiter)] if output else []
+            cumulative = []
+            per_step_trace = []
+            final_result = "incorrect"
+
+            for idx, step in enumerate(steps):
+                if step == "":
+                    # Skip empty segments
+                    continue
+                cumulative.append(step)
+                partial = f" {self.step_delimiter} ".join(cumulative)
+
+                # Build a tiny DF to reuse the metric's evaluate path
+                temp_df = pd.DataFrame([
+                    {
+                        self.model_output_col: partial,
+                        self.target_col: target,
+                        self.is_valid_col: True,
+                    }
+                ])
+
+                # metrics expect specific columns depending on implementation
+                # SubstringExistsMatch signature: (answer_text, target_text, is_valid)
+                # The ClassicMetric base 'evaluate' uses the provided model_output_col
+                # and requires columns named as arguments in __evaluate__ via apply lambda,
+                # but SubstringExistsMatch ignores extra columns.
+                try:
+                    verified_df = metric.evaluate(
+                        temp_df.rename(columns={
+                            self.target_col: "ground_truth",  # Some metrics expect 'ground_truth'
+                            self.is_valid_col: "is_valid",
+                        })
+                    )
+                    res = verified_df[metric.__class__.__name__ + "_result"].iloc[0]
+                except Exception:
+                    # Fallback: direct call for SubstringExistsMatch-like metrics
+                    res = "correct" if target.lower() in partial.lower() else "incorrect"
+
+                per_step_trace.append({
+                    "step_index": idx,
+                    "step": step,
+                    "cumulative": partial,
+                    "result": res,
+                })
+                if res == "correct":
+                    final_result = "correct"
+                    # Stop at first success as requested
+                    break
+
+            trace_list.append(per_step_trace)
+            results.append(final_result)
+
+        df[self.trace_col] = trace_list
+        df[self.result_col] = results
+        return df
