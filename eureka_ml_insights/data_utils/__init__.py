@@ -1,83 +1,11 @@
-from .numeric_answer_utils import NumericExtractAnswer
-from .data import (
-    AzureDataReader,
-    AzureJsonReader,
-    AzureMMDataLoader,
-    DataLoader,
-    DataReader,
-    HFDataReader,
-    HFJsonReader,
-    JsonLinesWriter,
-    JsonReader,
-    MMDataLoader,
-    TXTWriter,
-)
-from .encoders import NumpyEncoder
-from .prompt_processing import JinjaPromptTemplate
-from .spatial_utils import (
-    ExtractAnswerGrid,
-    ExtractAnswerSpatialMapAndMaze,
-    ExtractQuestionOptions,
-)
-from .transform import (
-    AddColumn,
-    AddColumnAndData,
-    ASTEvalTransform,
-    ColumnMatchMapTransform,
-    ColumnRename,
-    CopyColumn,
-    DFTransformBase,
-    ImputeNA,
-    MapStringsTransform,
-    MultiplyTransform,
-    PrependStringTransform,
-    RegexTransform,
-    ReplaceStringsTransform,
-    RunPythonTransform,
-    SamplerTransform,
-    SequenceTransform,
-    ShuffleColumnsTransform,
-    MajorityVoteTransform,
-    TokenCounterTransform,
-    ExtractUsageTransform
-)
+"""Lightweight data_utils package init to avoid heavy optional imports at module import time.
 
-__all__ = [
-    NumericExtractAnswer,
-    JsonLinesWriter,
-    JsonReader,
-    HFJsonReader,
-    AzureJsonReader,
-    TXTWriter,
-    CopyColumn,
-    DataReader,
-    DataLoader,
-    AzureDataReader,
-    AzureMMDataLoader,
-    MMDataLoader,
-    HFDataReader,
-    JinjaPromptTemplate,
-    DFTransformBase,
-    ColumnRename,
-    ImputeNA,
-    MapStringsTransform,
-    ReplaceStringsTransform,
-    SequenceTransform,
-    RunPythonTransform,
-    AddColumn,
-    AddColumnAndData,
-    SamplerTransform,
-    MultiplyTransform,
-    RegexTransform,
-    ASTEvalTransform,
-    PrependStringTransform,
-    ExtractAnswerGrid,
-    ExtractAnswerSpatialMapAndMaze,
-    ExtractQuestionOptions,
-    ShuffleColumnsTransform,
-    ColumnMatchMapTransform,
-    TokenCounterTransform,
-    MajorityVoteTransform,
-    NumpyEncoder,
-    ExtractUsageTransform,
-]
+Import submodules directly, e.g.:
+- from eureka_ml_insights.data_utils.prompt_processing import JinjaPromptTemplate
+- from eureka_ml_insights.data_utils.transform import MultiplyTransform
+- from eureka_ml_insights.data_utils.encoders import NumpyEncoder
+
+This file intentionally does not import data_utils.data (which pulls in datasets/torch).
+"""
+
+__all__ = []

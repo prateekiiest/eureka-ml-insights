@@ -18,7 +18,7 @@ from eureka_ml_insights.configs.config import (
     InferenceConfig,
     ModelConfig,
 )
-from eureka_ml_insights.data_utils.data import DataReader, JsonLinesWriter
+from eureka_ml_insights.data_utils.json_io import JsonLinesWriter
 from eureka_ml_insights.models.models import Model
 
 from .pipeline import Component
@@ -117,7 +117,8 @@ class Inference(Component):
         """
         # fetch previous results from the provided resume_from file.
         logging.info(f"Resuming inference from {self.resume_from}")
-        pre_inf_results_df = DataReader(self.resume_from, format=".jsonl").load_dataset()
+        import pandas as pd
+        pre_inf_results_df = pd.read_json(self.resume_from, lines=True)
 
         # add new columns listed by the user to the previous inference results, in case we know that the current model will
         # generate new columns that were not present in the previous results

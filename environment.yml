@@ -62,6 +62,7 @@ dependencies:
       - python-levenshtein>=0.12.2
       - google-generativeai>=0.7.0
       - openai>=1.35.5
+  - together>=1.2.0
       - bitsandbytes>=0.42.0
       - accelerate>=0.21.0
       - pycocotools>=2.0.8

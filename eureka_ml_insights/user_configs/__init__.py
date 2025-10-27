@@ -1,184 +1,54 @@
-from .aime import (
-    AIME2025_HYBRIDEXTRACT_PIPELINE,
-    AIME2025_PIPELINE,
-    AIME_HYBRIDEXTRACT_PIPELINE,
-    AIME_PIPELINE,
-)
-from .aime_seq import AIME_SEQ_PIPELINE
-from .ba_calendar import (
-    BA_Calendar_Parallel_PIPELINE,
-    BA_Calendar_PIPELINE,
-    BA_Calendar_RunEvals_PIPELINE,
-)
-from .dna import DNA_PIPELINE
-from .drop import Drop_Experiment_Pipeline
-from .euler import EULER_HYBRIDEXTRACT_PIPELINE, EULER_PIPELINE
-from .flenqa import FlenQA_Experiment_Pipeline
-from .flickr30k import FLICKR30K_PIPELINE
-from .geometer import GEOMETER_PIPELINE
-from .gpqa import GPQA_Experiment_Pipeline, GPQA_PIPELINE_5Run
-from .gsm8k import GSM8K_MUTATED_PIPELINE, GSM8K_PIPELINE, GSMSYMBOLIC_PIPELINE
-from .ifeval import (
-    IFEval_Parallel_PIPELINE,
-    IFEval_Phi_Parallel_PIPELINE,
-    IFEval_PIPELINE,
-)
-from .image_understanding.object_detection import (
-    OBJECT_DETECTION_PAIRS_LOCAL_PIPELINE,
-    OBJECT_DETECTION_PAIRS_PIPELINE,
-    OBJECT_DETECTION_SINGLE_LOCAL_PIPELINE,
-    OBJECT_DETECTION_SINGLE_PIPELINE,
-)
-from .image_understanding.object_recognition import (
-    OBJECT_RECOGNITION_PAIRS_LOCAL_PIPELINE,
-    OBJECT_RECOGNITION_PAIRS_PIPELINE,
-    OBJECT_RECOGNITION_SINGLE_LOCAL_PIPELINE,
-    OBJECT_RECOGNITION_SINGLE_PIPELINE,
-)
-from .image_understanding.spatial_reasoning import (
-    SPATIAL_REASONING_PAIRS_LOCAL_PIPELINE,
-    SPATIAL_REASONING_PAIRS_PIPELINE,
-    SPATIAL_REASONING_SINGLE_LOCAL_PIPELINE,
-    SPATIAL_REASONING_SINGLE_PIPELINE,
-)
-from .image_understanding.visual_prompting import (
-    VISUAL_PROMPTING_PAIRS_LOCAL_PIPELINE,
-    VISUAL_PROMPTING_PAIRS_PIPELINE,
-    VISUAL_PROMPTING_SINGLE_LOCAL_PIPELINE,
-    VISUAL_PROMPTING_SINGLE_PIPELINE,
-)
-from .kitab import (
-    GPT35_KITAB_ONE_BOOK_CONSTRAINT_PIPELINE,
-    KITAB_ONE_BOOK_CONSTRAINT_PIPELINE,
-    KITAB_ONE_BOOK_CONSTRAINT_PIPELINE_SELF_CONTEXT,
-    KITAB_ONE_BOOK_CONSTRAINT_PIPELINE_WITH_CONTEXT,
-    KITAB_TWO_BOOK_CONSTRAINT_PIPELINE,
-    KITAB_TWO_BOOK_CONSTRAINT_PIPELINE_WITH_CONTEXT,
-    Phi_KITAB_ONE_BOOK_CONSTRAINT_PIPELINE,
-    Phi_KITAB_ONE_BOOK_CONSTRAINT_PIPELINE_WITH_CONTEXT,
-    Phi_KITAB_TWO_BOOK_CONSTRAINT_PIPELINE,
-    Phi_KITAB_TWO_BOOK_CONSTRAINT_PIPELINE_WITH_CONTEXT,
-)
-from .llm_extraction import LLM_EXTRACTION_SUBPIPELINE_MIXIN
-from .mathverse import MATHVERSE_PIPELINE
-from .mathvision import MATHVISION_PIPELINE
-from .mathvista import MATHVISTA_PIPELINE
-from .mmlu import MMLU_BASELINE_PIPELINE
-from .mmmu import MMMU_BASELINE_PIPELINE
-from .nocaps import NOCAPS_PIPELINE
-from .nondeterminism import (
-    Geo_Nondeterminism,
-    IFEval_Nondeterminism,
-    Kitab_Nondeterminism,
-    MMMU_Nondeterminism,
-)
-from .nphard_sat import (
-    NPHARD_SAT_HYBRIDEXTRACT_PIPELINE,
-    NPHARD_SAT_PIPELINE,
-    NPHARD_SAT_PIPELINE_MULTIPLE_RUNS,
-)
-from .nphard_tsp import NPHARD_TSP_PIPELINE, NPHARD_TSP_PIPELINE_MULTIPLE_RUNS
-from .omni_math import Omni_Math_Parallel_PIPELINE, Omni_Math_PIPELINE
-from .toxigen import (
-    ToxiGen_Discriminative_PIPELINE,
-    ToxiGen_Generative_PIPELINE,
-)
-from .vision_language.maze import (
-    MAZE_PIPELINE,
-    MAZE_REPORTING_PIPELINE,
-    MAZE_TEXTONLY_PIPELINE,
-    MAZE_COT_TEXTONLY_PIPELINE,
-)
-from .vision_language.spatial_grid import (
-    SPATIAL_GRID_PIPELINE,
-    SPATIAL_GRID_REPORTING_PIPELINE,
-    SPATIAL_GRID_TEXTONLY_PIPELINE,
-)
-from .vision_language.spatial_map import (
-    SPATIAL_MAP_PIPELINE,
-    SPATIAL_MAP_REPORTING_PIPELINE,
-    SPATIAL_MAP_TEXTONLY_PIPELINE,
-)
-from .vstar_bench import VSTAR_BENCH_PIPELINE
+"""Lightweight, lazy exports for user configs to avoid heavy imports at module import time.
 
-__all__ = [
-    LLM_EXTRACTION_SUBPIPELINE_MIXIN,
-    OBJECT_DETECTION_PAIRS_PIPELINE,
-    OBJECT_DETECTION_SINGLE_PIPELINE,
-    OBJECT_DETECTION_PAIRS_LOCAL_PIPELINE,
-    OBJECT_DETECTION_SINGLE_LOCAL_PIPELINE,
-    OBJECT_RECOGNITION_PAIRS_PIPELINE,
-    OBJECT_RECOGNITION_SINGLE_PIPELINE,
-    OBJECT_RECOGNITION_PAIRS_LOCAL_PIPELINE,
-    OBJECT_RECOGNITION_SINGLE_LOCAL_PIPELINE,
-    SPATIAL_REASONING_PAIRS_PIPELINE,
-    SPATIAL_REASONING_SINGLE_PIPELINE,
-    SPATIAL_REASONING_PAIRS_LOCAL_PIPELINE,
-    SPATIAL_REASONING_SINGLE_LOCAL_PIPELINE,
-    VISUAL_PROMPTING_PAIRS_PIPELINE,
-    VISUAL_PROMPTING_SINGLE_PIPELINE,
-    VISUAL_PROMPTING_PAIRS_LOCAL_PIPELINE,
-    VISUAL_PROMPTING_SINGLE_LOCAL_PIPELINE,
-    SPATIAL_GRID_PIPELINE,
-    SPATIAL_GRID_TEXTONLY_PIPELINE,
-    SPATIAL_GRID_REPORTING_PIPELINE,
-    SPATIAL_MAP_PIPELINE,
-    SPATIAL_MAP_TEXTONLY_PIPELINE,
-    SPATIAL_MAP_REPORTING_PIPELINE,
-    MAZE_PIPELINE,
-    MAZE_TEXTONLY_PIPELINE,
-    MAZE_REPORTING_PIPELINE,
-    IFEval_PIPELINE,
-    IFEval_Parallel_PIPELINE,
-    IFEval_Phi_Parallel_PIPELINE,
-    FlenQA_Experiment_Pipeline,
-    GPQA_Experiment_Pipeline,
-    GPQA_PIPELINE_5Run,
-    Drop_Experiment_Pipeline,
-    GEOMETER_PIPELINE,
-    MMLU_BASELINE_PIPELINE,
-    MMMU_BASELINE_PIPELINE,
-    KITAB_ONE_BOOK_CONSTRAINT_PIPELINE,
-    KITAB_ONE_BOOK_CONSTRAINT_PIPELINE_WITH_CONTEXT,
-    KITAB_ONE_BOOK_CONSTRAINT_PIPELINE_SELF_CONTEXT,
-    KITAB_TWO_BOOK_CONSTRAINT_PIPELINE,
-    KITAB_TWO_BOOK_CONSTRAINT_PIPELINE_WITH_CONTEXT,
-    GPT35_KITAB_ONE_BOOK_CONSTRAINT_PIPELINE,
-    Phi_KITAB_ONE_BOOK_CONSTRAINT_PIPELINE,
-    Phi_KITAB_ONE_BOOK_CONSTRAINT_PIPELINE_WITH_CONTEXT,
-    Phi_KITAB_TWO_BOOK_CONSTRAINT_PIPELINE,
-    Phi_KITAB_TWO_BOOK_CONSTRAINT_PIPELINE_WITH_CONTEXT,
-    DNA_PIPELINE,
-    BA_Calendar_PIPELINE,
-    BA_Calendar_Parallel_PIPELINE,
-    BA_Calendar_RunEvals_PIPELINE,
-    ToxiGen_Discriminative_PIPELINE,
-    ToxiGen_Generative_PIPELINE,
-    Geo_Nondeterminism,
-    MMMU_Nondeterminism,
-    IFEval_Nondeterminism,
-    Kitab_Nondeterminism,
-    AIME_PIPELINE,
-    AIME_SEQ_PIPELINE,
-    AIME2025_PIPELINE,
-    AIME_HYBRIDEXTRACT_PIPELINE,
-    AIME2025_HYBRIDEXTRACT_PIPELINE,
-    EULER_PIPELINE,
-    EULER_HYBRIDEXTRACT_PIPELINE,
-    Omni_Math_PIPELINE,
-    Omni_Math_Parallel_PIPELINE,
-    NPHARD_TSP_PIPELINE,
-    NPHARD_TSP_PIPELINE_MULTIPLE_RUNS,
-    MATHVERSE_PIPELINE,
-    MATHVISTA_PIPELINE,
-    MATHVISION_PIPELINE,
-    GSM8K_PIPELINE,
-    GSM8K_MUTATED_PIPELINE,
-    GSMSYMBOLIC_PIPELINE,
-    NPHARD_SAT_PIPELINE,
-    NPHARD_SAT_PIPELINE_MULTIPLE_RUNS,
-    NPHARD_SAT_HYBRIDEXTRACT_PIPELINE,
-    FLICKR30K_PIPELINE,
-    NOCAPS_PIPELINE,
-    VSTAR_BENCH_PIPELINE,
-]
+This module exposes selected experiment config classes on-demand via __getattr__ and __dir__,
+so importing eureka_ml_insights.user_configs doesn't trigger loading datasets/torch.
+Add more names to _LAZY_MAP as needed.
+"""
+
+from importlib import import_module
+
+# Map exported names to (module_path, attribute_name)
+_LAZY_MAP = {
+    # Steps pipelines we need for this run
+    "MAZE_STEPS_PIPELINE": (
+        "eureka_ml_insights.user_configs.vision_language.maze_steps",
+        "MAZE_STEPS_PIPELINE",
+    ),
+    "SPATIAL_MAP_STEPS_PIPELINE": (
+        "eureka_ml_insights.user_configs.vision_language.spatial_map_steps",
+        "SPATIAL_MAP_STEPS_PIPELINE",
+    ),
+    # Common maze baseline exports (optional; add more as needed)
+    "MAZE_PIPELINE": (
+        "eureka_ml_insights.user_configs.vision_language.maze",
+        "MAZE_PIPELINE",
+    ),
+    "MAZE_TEXTONLY_PIPELINE": (
+        "eureka_ml_insights.user_configs.vision_language.maze",
+        "MAZE_TEXTONLY_PIPELINE",
+    ),
+    "MAZE_REPORTING_PIPELINE": (
+        "eureka_ml_insights.user_configs.vision_language.maze",
+        "MAZE_REPORTING_PIPELINE",
+    ),
+    "MAZE_COT_TEXTONLY_PIPELINE": (
+        "eureka_ml_insights.user_configs.vision_language.maze",
+        "MAZE_COT_TEXTONLY_PIPELINE",
+    ),
+}
+
+
+def __getattr__(name: str):
+    if name in _LAZY_MAP:
+        module_path, attr = _LAZY_MAP[name]
+        module = import_module(module_path)
+        return getattr(module, attr)
+    raise AttributeError(f"module 'eureka_ml_insights.user_configs' has no attribute '{name}'")
+
+
+def __dir__():
+    # Expose only the lazily-loadable names here
+    return sorted(list(_LAZY_MAP.keys()))
+
+
+__all__ = list(_LAZY_MAP.keys())

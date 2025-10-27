@@ -1,0 +1,2 @@
+{"prompt": "You are in a 1x2 grid. Start at S=left cell, Goal G=right cell. Move to G. Reply steps separated by slashes.", "ground_truth": "right"}
+{"prompt": "You are in a 2x1 grid. Start at S=top cell, Goal G=bottom cell. Move to G. Reply steps separated by slashes.", "ground_truth": "down"}
