@@ -132,6 +132,30 @@ class InferenceConfig(ComponentConfig):
 
 
 @dataclass
+class StepVerifierConfig(ComponentConfig):
+    """Config class for the synchronous step verifier component.
+
+    Args:
+        data_loader_config (UtilityClassConfig): The data loader config to be used with this component
+        model_config (UtilityClassConfig): The model config to be used for proposing moves
+        critic_model_config (UtilityClassConfig): Optional model config used to validate moves (if None, uses model_config)
+        max_steps (int): Maximum number of steps to propose per trajectory
+        retries_per_step (int): Number of resamples allowed per invalid step
+        mode (str): 'binary' or 'detailed' validation mode
+        stop_token (str): Optional token/tag the model uses to mark final answer (e.g., '</final_answer>')
+    """
+
+    data_loader_config: UtilityClassConfigType = None
+    model_config: UtilityClassConfigType = None
+    critic_model_config: UtilityClassConfigType = None
+    max_steps: int = 200
+    retries_per_step: int = 3
+    mode: str = "binary"
+    stop_token: str = "</final_answer>"
+    chat_mode: bool = False
+
+
+@dataclass
 class EvalReportingConfig(ComponentConfig):
     """Config class for the evaluation reporting component
     Args:

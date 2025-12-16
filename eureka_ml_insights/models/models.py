@@ -1377,7 +1377,7 @@ class VLLMModel(Model):
                 "model_output": model_output,
                 "is_valid": is_valid,
                 "response_time": response_time,
-                "n_output_tokens": self.count_tokens(model_output, is_valid),
+                "n_output_tokens": self.count_tokens(model_output),
             }
         )
         return response_dict
@@ -1445,9 +1445,12 @@ class _LocalVLLMDeploymentHandler:
                 logging.info(f"Found {len(healthy_server_urls)} healthy servers.")
                 return [OpenAIClient(base_url=url, api_key="none") for url in healthy_server_urls]
 
-        # Even if the user doesn't pass ports, we can check if there happen to be deployed servers.
-        # There is no guarantee that the servers are hosting the correct model.
-        self.ports = [str(8000 + i) for i in range(self.num_servers)]
+        # If the user didn't pass ports, default to 8000+index. If ports were passed but no
+        # healthy servers were found, keep the user-specified ports so deployment can honor them.
+        if not self.ports:
+            # There is no guarantee that the servers are hosting the correct model, but we
+            # choose sensible defaults when the user didn't provide any ports.
+            self.ports = [str(8000 + i) for i in range(self.num_servers)]
         healthy_server_urls = ["http://0.0.0.0:" + port + "/v1" for port in self.get_healthy_ports()]
         if len(healthy_server_urls) == self.num_servers:
             logging.info(f"Found {len(healthy_server_urls)} healthy servers.")
@@ -1493,10 +1496,17 @@ class _LocalVLLMDeploymentHandler:
         os.makedirs(log_dir)
 
         for index in range(self.num_servers):
-            port = 8000 + index
+            # Prefer user-specified ports when provided, otherwise default to 8000+index
+            try:
+                if self.ports and len(self.ports) > index and self.ports[index]:
+                    port = int(self.ports[index])
+                else:
+                    port = 8000 + index
+            except Exception:
+                port = 8000 + index
             log_file = os.path.join(log_dir, f"{port}.log")
             self.logs.append(log_file)
-            background_thread = threading.Thread(target=lambda: self.deploy_server(index, gpus_per_port, log_file))
+            background_thread = threading.Thread(target=lambda idx=index, gpus=gpus_per_port, log=log_file: self.deploy_server(idx, gpus, log))
             background_thread.daemon = True
             background_thread.start()
 
@@ -1505,13 +1515,22 @@ class _LocalVLLMDeploymentHandler:
 
         import subprocess
 
-        port = 8000 + index
+        # Use the same port selection logic as deploy_servers so explicit ports are respected.
+        try:
+            if self.ports and len(self.ports) > index and self.ports[index]:
+                port = int(self.ports[index])
+            else:
+                port = 8000 + index
+        except Exception:
+            port = 8000 + index
         first_gpu = index * gpus_per_port
         last_gpu = first_gpu + gpus_per_port - 1
         devices = ",".join(str(gpu_num) for gpu_num in range(first_gpu, last_gpu + 1))
 
         command = [
             "CUDA_VISIBLE_DEVICES=" + devices,
+            "HF_HUB_OFFLINE=1",
+            "TRANSFORMERS_OFFLINE=1",
             "vllm serve",
             self.model_name,
             "--port",

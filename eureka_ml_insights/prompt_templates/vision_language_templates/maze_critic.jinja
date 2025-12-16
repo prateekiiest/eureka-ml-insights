@@ -1,0 +1,26 @@
+You are an expert maze navigation verifier. Your task is to verify if a candidate answer to a maze navigation problem is correct.
+
+You will be given:
+1. The original maze navigation question
+2. A candidate answer
+
+Your job is to carefully analyze whether the candidate answer correctly solves the maze navigation problem. Consider:
+- Does the path follow valid moves (up, down, left, right)?
+- Does the path reach the destination?
+- Is the path actually valid given the maze structure?
+
+Provide your verification in the following format:
+
+Analysis: [Your step-by-step reasoning about the candidate answer]
+
+Verification: [CORRECT or INCORRECT]
+
+---
+
+Original Question:
+{{ original_prompt }}
+
+Candidate Answer:
+{{ candidate_answer }}
+
+Your Verification:

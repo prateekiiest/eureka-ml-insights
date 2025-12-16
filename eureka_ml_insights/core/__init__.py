@@ -5,6 +5,7 @@ from .eval_reporting import EvalReporting
 from .inference import Inference
 from .pipeline import Component, Pipeline
 from .prompt_processing import PromptProcessing
+from .step_verifier import StepVerifier
 
 __all__ = [
     "Component",
@@ -15,4 +16,5 @@ __all__ = [
     "PromptProcessing",
     "DataJoin",
     "DataUnion",
+    "StepVerifier",
 ]

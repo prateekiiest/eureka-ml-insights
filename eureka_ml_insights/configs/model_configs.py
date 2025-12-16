@@ -359,7 +359,7 @@ QWQ32B_LOCAL_CONFIG = ModelConfig(
     LocalVLLMModel,
     {
         # this name must match the vllm deployment name/path
-        "model_name": "Qwen/QwQ-32B",
+        "model_name": "Qwen/Qwen2.5-7B-Instruct",
         # certain args will get passed to the vllm serve command
         "tensor_parallel_size": 2,
     },
@@ -402,6 +402,58 @@ VLLM_QWEN3_CONFIG = ModelConfig(
     },
 )
 
+# NVIDIA API Catalog models
+NVIDIA_SECRET_KEY_PARAMS = {
+    "key_name": "your_nvidia_api_key_name",
+    "local_keys_path": "keys/keys.json",
+    "key_vault_url": None,
+}
+
+NVIDIA_QWEN2_5_7B_INSTRUCT_CONFIG = ModelConfig(
+    DirectOpenAIModel,
+    {
+        "model_name": "qwen/qwen2.5-7b-instruct",
+        "base_url": "https://integrate.api.nvidia.com/v1",
+        "secret_key_params": NVIDIA_SECRET_KEY_PARAMS,
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "max_tokens": 2000,
+    },
+)
+
+NVIDIA_QWQ32B_CONFIG = ModelConfig(
+    DirectOpenAIModel,
+    {
+        "model_name": "qwen/qwq-32b",
+        "base_url": "https://integrate.api.nvidia.com/v1",
+        "secret_key_params": NVIDIA_SECRET_KEY_PARAMS,
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "max_tokens": 2000,
+    },
+)
+
+# Qwen-4B: run locally via vLLM / LocalVLLMModel (HuggingFace/Local deployment)
+# Note: Qwen-4B is not available via the NVIDIA Integrate API in this repo.
+# Use a local vLLM deployment (vllm serve) or equivalent and set ports/num_servers
+# in runtime args or in the model config below.
+QWEN4B_LOCAL_CONFIG = ModelConfig(
+    LocalVLLMModel,
+    {
+        "model_name": "qwen/qwen4b",
+        # When running a local vLLM cluster, set the `ports` field to the list
+        # of ports where the vLLM servers are listening, e.g. ["8000", "8001"].
+        # If left unset, the code will expect you to pass ports/num_servers via CLI.
+        # "ports": ["8000"],
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "max_tokens": 2000,
+        # optional: tensor/pipeline parallelism when starting vLLM
+        # "tensor_parallel_size": 2,
+    },
+)
+
+
 # Local Llama.cpp models
 # Adapt to your local model paths and desired hyperparameters
 EXAMPLE_LLAMACPP_LOCAL_CONFIG = ModelConfig(
@@ -419,3 +471,4 @@ EXAMPLE_LLAMACPP_LOCAL_CONFIG = ModelConfig(
         "verbose": False,
     },
 )
+

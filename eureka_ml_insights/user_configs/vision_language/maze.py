@@ -473,6 +473,29 @@ class MAZE_COT_TEXTONLY_PIPELINE(MAZE_COT_PIPELINE):
         return config
 
 
+class MAZE_TOT_PIPELINE(MAZE_PIPELINE):
+    """This class extends MAZE_PIPELINE to use a Tree of Thought (ToT) prompt."""
+
+    def configure_pipeline(self, model_config: ModelConfig, resume_from: str = None, **kwargs) -> PipelineConfig:
+        config = super().configure_pipeline(model_config, resume_from, **kwargs)
+        self.data_processing_comp.prompt_template_path = os.path.join(
+            os.path.dirname(__file__),
+            "../../prompt_templates/vision_language_templates/tot.jinja",
+        )
+        return config
+
+
+class MAZE_TOT_TEXTONLY_PIPELINE(MAZE_TOT_PIPELINE):
+    """This class extends MAZE_TOT_PIPELINE to use text only data."""
+
+    def configure_pipeline(self, model_config: ModelConfig, resume_from: str = None, **kwargs) -> PipelineConfig:
+        config = super().configure_pipeline(model_config, resume_from, **kwargs)
+        self.data_processing_comp.data_reader_config.init_args["tasks"] = (
+            "maze_text_only"
+        )
+        return config
+
+
 class MAZE_REPORTING_PIPELINE(MAZE_PIPELINE):
     """This method is used to define an eval pipeline with only a metric report component,
     on the maze dataset."""
