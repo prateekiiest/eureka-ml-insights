@@ -96,6 +96,7 @@ from .vision_language.maze_bestofk_experiment import (
     MAZE_BESTOFK_LLM_CRITIC_PIPELINE,
     MAZE_BESTOFK_ORACLE_TOT_PIPELINE,
     MAZE_BESTOFK_LLM_CRITIC_TOT_PIPELINE,
+    MAZE_TOT_SEARCH_PIPELINE,
 )
 from .vision_language.spatial_grid import (
     SPATIAL_GRID_PIPELINE,
@@ -146,6 +147,7 @@ __all__ = [
     MAZE_BESTOFK_LLM_CRITIC_PIPELINE,
     MAZE_BESTOFK_ORACLE_TOT_PIPELINE,
     MAZE_BESTOFK_LLM_CRITIC_TOT_PIPELINE,
+    MAZE_TOT_SEARCH_PIPELINE,
     IFEval_PIPELINE,
     IFEval_Parallel_PIPELINE,
     IFEval_Phi_Parallel_PIPELINE,

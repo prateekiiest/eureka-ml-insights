@@ -89,7 +89,8 @@ class KeyBasedAuthMixIn:
         if api_key is not directly provided, secret_key_params must be provided to get the api_key using get_secret method.
         """
         if self.api_key is None:
-            self.api_key = get_secret(**self.secret_key_params)
+            #self.api_key = get_secret(**self.secret_key_params)
+            self.api_key  = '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'
         return self.api_key
 
 @dataclass
@@ -1377,7 +1378,7 @@ class VLLMModel(Model):
                 "model_output": model_output,
                 "is_valid": is_valid,
                 "response_time": response_time,
-                "n_output_tokens": self.count_tokens(model_output),
+                "n_output_tokens": self.count_tokens(model_output, is_valid),
             }
         )
         return response_dict

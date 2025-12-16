@@ -770,3 +770,136 @@ class MAZE_BESTOFK_LLM_CRITIC_TOT_PIPELINE(MAZE_BESTOFK_LLM_CRITIC_PIPELINE):
             "../../prompt_templates/vision_language_templates/tot.jinja",
         )
         return config
+
+
+class MAZE_TOT_SEARCH_PIPELINE(ExperimentConfig):
+    """
+    Pipeline for Tree of Thought search on maze navigation.
+    
+    This implements proper ToT methodology with:
+    1. Propose function to generate candidate moves
+    2. Value function to evaluate intermediate states  
+    3. BFS search to explore the solution tree
+    """
+
+    def configure_pipeline(
+        self, model_config: ModelConfig, resume_from: str = None, **kwargs
+    ) -> PipelineConfig:
+        
+        # Configure the data processing component (no multiplication needed for ToT)
+        self.data_processing_comp = PromptProcessingConfig(
+            component_type=PromptProcessing,
+            data_reader_config=DataSetConfig(
+                HFDataReader,
+                {
+                    "path": "microsoft/VISION_LANGUAGE",
+                    "split": "val_g10",
+                    "tasks": "maze",
+                    # No transform - ToT search handles single instances
+                },
+            ),
+            prompt_template_path=os.path.join(
+                os.path.dirname(__file__),
+                "../../prompt_templates/vision_language_templates/basic.jinja",
+            ),
+            output_dir=os.path.join(self.log_dir, "data_processing_output"),
+        )
+
+        # Configure Tree of Thought search component  
+        from eureka_ml_insights.core.tot_search import ToTSearchComponent
+        
+        self.tot_search_comp = InferenceConfig(
+            component_type=ToTSearchComponent,
+            model_config=model_config,
+            data_loader_config=DataSetConfig(
+                MMDataLoader,
+                {
+                    "path": os.path.join(
+                        self.data_processing_comp.output_dir, "transformed_data.jsonl"
+                    ),
+                    "load_images": False,
+                },
+            ),
+            output_dir=os.path.join(self.log_dir, "tot_search_output"),
+        )
+        
+        # Store ToT parameters as config attributes
+        self.tot_search_comp.branching_factor = int(kwargs.get("tot_branching_factor", 3))
+        self.tot_search_comp.max_depth = int(kwargs.get("tot_max_depth", 10))
+        self.tot_search_comp.search_method = kwargs.get("tot_search_method", "bfs")
+
+        # Post-process ToT search results: extract answers  
+        self.preeval_data_post_processing_comp = DataProcessingConfig(
+            component_type=DataProcessing,
+            data_reader_config=DataSetConfig(
+                DataReader,
+                {
+                    "path": os.path.join(
+                        self.tot_search_comp.output_dir, "tot_search_results.jsonl"
+                    ),
+                    "format": ".jsonl",
+                    "transform": SequenceTransform(
+                        [
+                            ExtractUsageTransform(model_config),
+                            ExtractQuestionOptions(
+                                prompt_column_name="prompt",
+                                extracted_options_column_name="target_options_answers",
+                            ),
+                            ColumnRename(name_mapping={"model_output": "model_output_raw"}),
+                            ExtractAnswerSpatialMapAndMaze(
+                                answer_column_name="model_output_raw",
+                                extracted_answer_column_name="model_output",
+                                extracted_options_column_name="target_options_answers",
+                            ),
+                        ],
+                    ),
+                },
+            ),
+            output_dir=os.path.join(self.log_dir, "preeval_data_post_processing_output"),
+        )
+
+        # Evaluate ToT search results against ground truth
+        self.tot_evalreporting_comp = EvalReportingConfig(
+            component_type=EvalReporting,
+            data_reader_config=DataSetConfig(
+                DataReader,
+                {
+                    "path": os.path.join(
+                        self.preeval_data_post_processing_comp.output_dir,
+                        "transformed_data.jsonl",
+                    ),
+                    "format": ".jsonl",
+                },
+            ),
+            metric_config=MetricConfig(SubstringExistsMatch),
+            aggregator_configs=[
+                AggregatorConfig(
+                    CountAggregator,
+                    {
+                        "column_names": ["SubstringExistsMatch_result"],
+                        "filename_base": "ToTSearch_Accuracy",
+                        "normalize": True,
+                    },
+                ),
+                AggregatorConfig(
+                    CountAggregator,
+                    {
+                        "column_names": ["SubstringExistsMatch_result"],
+                        "group_by": ["task"],
+                        "filename_base": "ToTSearch_Accuracy_GroupBy_task", 
+                        "normalize": True,
+                    },
+                ),
+            ],
+            output_dir=os.path.join(self.log_dir, "tot_eval_report"),
+        )
+
+        # Configure the pipeline
+        component_list = [
+            self.data_processing_comp,
+            self.tot_search_comp,
+            self.preeval_data_post_processing_comp,
+            self.tot_evalreporting_comp,
+        ]
+
+        return PipelineConfig(component_list, self.log_dir)
