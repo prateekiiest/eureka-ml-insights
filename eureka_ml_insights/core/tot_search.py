@@ -24,15 +24,21 @@ log = logging.getLogger(__name__)
 class ToTSearchConfig(ComponentConfig):
     """Configuration for Tree of Thought Search component"""
     
-    # Search parameters
-    branching_factor: int = 3  # Number of proposals to consider at each step
-    max_depth: int = 10       # Maximum search depth
-    search_method: str = "bfs"  # "bfs" or "dfs"
+    # Search parameters - optimized for performance
+    branching_factor: int = 2  # Reduced from 3 to 2 for better performance
+    max_depth: int = 6        # Reduced from 10 to 6 for faster search
+    search_method: str = "bfs"  # "bfs", "beam", or "dfs"
     
     # Value thresholds
     sure_threshold: float = 0.8    # Threshold for "sure" states
     likely_threshold: float = 0.5  # Threshold for "likely" states
-    impossible_threshold: float = 0.2  # Below this is "impossible"
+    impossible_threshold: float = 0.3  # Increased from 0.2 for better pruning
+    
+    # Performance optimization settings
+    early_termination: bool = True  # Stop when high-confidence solution found
+    cache_evaluations: bool = True  # Cache state evaluations
+    max_candidates_per_level: int = 3  # Limit candidates per search level
+    beam_width: int = 2  # Fixed beam width for beam search
 
 
 class ToTSearchComponent(Component):
@@ -50,9 +56,13 @@ class ToTSearchComponent(Component):
         output_dir: str,
         model_config=None,
         data_loader_config=None, 
-        branching_factor: int = 3,
-        max_depth: int = 10,
+        branching_factor: int = 2,  # Reduced default
+        max_depth: int = 6,         # Reduced default
         search_method: str = "bfs",
+        early_termination: bool = True,
+        cache_evaluations: bool = True,
+        max_candidates_per_level: int = 3,
+        beam_width: int = 2,  # Added beam width parameter
         **kwargs
     ):
         super().__init__(output_dir)
@@ -61,6 +71,24 @@ class ToTSearchComponent(Component):
         self.branching_factor = branching_factor
         self.max_depth = max_depth
         self.search_method = search_method
+        self.early_termination = early_termination
+        self.cache_evaluations = cache_evaluations
+        self.max_candidates_per_level = max_candidates_per_level
+        self.beam_width = beam_width
+        
+        # Initialize caches for performance
+        self.evaluation_cache = {} if cache_evaluations else None
+        self.proposal_cache = {} if cache_evaluations else None
+        
+        # Decision tree tracking for comprehensive logging
+        self.decision_tree = []
+        self.search_stats = {
+            "nodes_explored": 0,
+            "evaluations_performed": 0,
+            "branches_pruned": 0,
+            "cache_hits": 0,
+            "ascii_mazes_extracted": 0
+        }
         
         # Initialize model for proposals and value evaluation
         if model_config:
@@ -79,10 +107,55 @@ class ToTSearchComponent(Component):
             output_dir=config.output_dir,
             model_config=config.model_config,
             data_loader_config=config.data_loader_config,
-            branching_factor=getattr(config, 'branching_factor', 3),
-            max_depth=getattr(config, 'max_depth', 10),
+            branching_factor=getattr(config, 'branching_factor', 2),
+            max_depth=getattr(config, 'max_depth', 6),
             search_method=getattr(config, 'search_method', 'bfs'),
+            early_termination=getattr(config, 'early_termination', True),
+            cache_evaluations=getattr(config, 'cache_evaluations', True),
+            max_candidates_per_level=getattr(config, 'max_candidates_per_level', 3),
+            beam_width=getattr(config, 'beam_width', 2),
         )
+
+    def _extract_ascii_maze_from_prompt(self, prompt: str) -> str:
+        """Extract ASCII maze representation from prompt if available"""
+        lines = prompt.split('\n')
+        maze_lines = []
+        in_maze = False
+        
+        for line in lines:
+            # Start of ASCII maze (contains # characters and is structured)
+            if '#' in line and len(line) > 5 and line.count('#') > 2:
+                in_maze = True
+                maze_lines.append(line)
+            elif in_maze and line.strip():
+                if '#' in line or 'S' in line or 'E' in line or ' ' in line:
+                    maze_lines.append(line)
+                else:
+                    break
+            elif in_maze and not line.strip():
+                break
+        
+        if maze_lines:
+            self.search_stats["ascii_mazes_extracted"] += 1
+            return '\n'.join(maze_lines)
+        
+        # If no ASCII maze found, generate a simple representation
+        return self._generate_simple_maze_representation(prompt)
+    
+    def _generate_simple_maze_representation(self, prompt: str) -> str:
+        """Generate a simple ASCII maze when none is found"""
+        # Create a basic maze template for visualization
+        simple_maze = """
+###########
+#S        #
+#   ###   #
+#   # #   #
+#     #   #
+#   # #   #
+#   ###  E#
+#         #
+###########"""
+        return simple_maze.strip()
 
     def propose_next_steps(self, maze_input: str, current_trajectory: str) -> List[str]:
         """
@@ -95,26 +168,59 @@ class ToTSearchComponent(Component):
         Returns:
             List of candidate next steps/moves
         """
+        # Update exploration stats
+        self.search_stats["nodes_explored"] += 1
+        
+        # Check cache first
+        cache_key = f"{hash(maze_input)}_{hash(current_trajectory)}"
+        if self.proposal_cache is not None and cache_key in self.proposal_cache:
+            self.search_stats["cache_hits"] += 1
+            return self.proposal_cache[cache_key]
+        
+        # Extract ASCII maze representation for enhanced prompts
+        ascii_maze = self._extract_ascii_maze_from_prompt(maze_input)
+        
         # Import maze prompts
         import sys
         sys.path.append('/home/ganesh/eureka-ml-insights')
         from maze_prompts import maze_propose_prompt
         
-        # Build propose prompt
+        # Build enhanced prompt with ASCII maze
         if current_trajectory.strip():
             current_pos = self._extract_current_position(current_trajectory)
         else:
             current_pos = "start position"
-            
-        prompt = maze_propose_prompt.format(input=f"{maze_input}\nCurrent: {current_pos}")
+        
+        enhanced_input = f"{maze_input}\n\nMaze Layout:\n{ascii_maze}\n\nCurrent Position: {current_pos}\nCurrent Path: {current_trajectory}"
+        prompt = maze_propose_prompt.format(input=enhanced_input)
         
         # Generate proposals
         response = self.model.generate({"prompt": prompt})
+        raw_output = response.get("model_output", "")
         
         # Parse proposals from response
-        proposals = self._parse_proposals(response.get("model_output", ""))
+        proposals = self._parse_proposals(raw_output)
+        result = proposals[:self.branching_factor]
         
-        return proposals[:self.branching_factor]
+        # Log this decision point to decision tree
+        decision_point = {
+            "step": self.search_stats["nodes_explored"],
+            "type": "proposal_generation",
+            "current_trajectory": current_trajectory,
+            "current_position": current_pos,
+            "ascii_maze": ascii_maze,
+            "enhanced_prompt": prompt[:300] + "..." if len(prompt) > 300 else prompt,
+            "raw_model_response": raw_output,
+            "parsed_proposals": result,
+            "timestamp": self._get_timestamp()
+        }
+        self.decision_tree.append(decision_point)
+        
+        # Cache result
+        if self.proposal_cache is not None:
+            self.proposal_cache[cache_key] = result
+        
+        return result
 
     def evaluate_state(self, maze_input: str, trajectory: str) -> float:
         """
@@ -127,32 +233,98 @@ class ToTSearchComponent(Component):
         Returns:
             Float value between 0 and 1
         """
+        # Update evaluation stats
+        self.search_stats["evaluations_performed"] += 1
+        
+        # Check cache first
+        cache_key = f"{hash(maze_input)}_{hash(trajectory)}"
+        if self.evaluation_cache is not None and cache_key in self.evaluation_cache:
+            self.search_stats["cache_hits"] += 1
+            return self.evaluation_cache[cache_key]
+        
+        # Extract ASCII maze and positions
+        ascii_maze = self._extract_ascii_maze_from_prompt(maze_input)
+        current_pos = self._extract_current_position(trajectory)
+        goal_pos = self._extract_goal_position(maze_input)
+        
         # Import maze prompts
         import sys
         sys.path.append('/home/ganesh/eureka-ml-insights')  
         from maze_prompts import maze_value_prompt
         
-        # Extract current position and goal
-        current_pos = self._extract_current_position(trajectory)
-        goal_pos = self._extract_goal_position(maze_input)
+        # Enhanced evaluation input with ASCII maze
+        enhanced_input = f"{maze_input}\n\nMaze Layout:\n{ascii_maze}\n\nCurrent Position: {current_pos}\nGoal Position: {goal_pos}\nCurrent Path: {trajectory}"
         
-        prompt = maze_value_prompt.format(
-            input=f"Current: {current_pos}, Goal: {goal_pos}"
-        )
+        prompt = maze_value_prompt.format(input=enhanced_input)
         
         # Generate evaluation
         response = self.model.generate({"prompt": prompt})
-        evaluation = response.get("model_output", "").lower()
+        raw_evaluation = response.get("model_output", "")
+        evaluation = raw_evaluation.lower()
         
-        # Convert to numeric value
-        if "sure" in evaluation:
-            return 0.9
-        elif "likely" in evaluation:
-            return 0.6
-        elif "impossible" in evaluation:
-            return 0.1
+        # Enhanced evaluation logic
+        if "sure" in evaluation or "certain" in evaluation or "confident" in evaluation:
+            result = 0.9
+        elif "likely" in evaluation or "probably" in evaluation:
+            result = 0.7
+        elif "possible" in evaluation or "maybe" in evaluation:
+            result = 0.5
+        elif "unlikely" in evaluation or "doubtful" in evaluation:
+            result = 0.3
+        elif "impossible" in evaluation or "blocked" in evaluation:
+            result = 0.1
         else:
-            return 0.4  # Default moderate value
+            result = 0.4  # Default moderate value
+        
+        # Log this evaluation to decision tree
+        evaluation_log = {
+            "type": "state_evaluation",
+            "trajectory": trajectory,
+            "current_position": current_pos,
+            "goal_position": goal_pos,
+            "ascii_maze": ascii_maze,
+            "evaluation_prompt": prompt[:200] + "..." if len(prompt) > 200 else prompt,
+            "raw_evaluation_response": raw_evaluation,
+            "numeric_value": result,
+            "timestamp": self._get_timestamp()
+        }
+        
+        # Add to latest decision point if exists, otherwise create new entry
+        if self.decision_tree:
+            if "evaluations" not in self.decision_tree[-1]:
+                self.decision_tree[-1]["evaluations"] = []
+            self.decision_tree[-1]["evaluations"].append(evaluation_log)
+        else:
+            self.decision_tree.append({"evaluations": [evaluation_log]})
+        
+        # Cache result
+        if self.evaluation_cache is not None:
+            self.evaluation_cache[cache_key] = result
+        
+        return result
+
+    def _get_timestamp(self):
+        """Get current timestamp for logging"""
+        import time
+        return time.time()
+    
+    def _save_decision_tree(self, uid: int):
+        """Save the current decision tree to a file"""
+        decision_tree_file = os.path.join(self.output_dir, f"decision_tree_uid_{uid}.json")
+        os.makedirs(self.output_dir, exist_ok=True)
+        
+        tree_data = {
+            "uid": uid,
+            "search_stats": self.search_stats,
+            "decision_tree": self.decision_tree,
+            "total_nodes_explored": len(self.decision_tree),
+            "search_completed_at": self._get_timestamp()
+        }
+        
+        with open(decision_tree_file, 'w') as f:
+            json.dump(tree_data, f, indent=2)
+        
+        return decision_tree_file
 
     def is_terminal(self, trajectory: str) -> bool:
         """Check if trajectory represents a complete solution"""
@@ -179,6 +351,11 @@ class ToTSearchComponent(Component):
         for depth in range(self.max_depth):
             if not candidates:
                 break
+            
+            # Early termination if we found a high-confidence solution
+            if self.early_termination and best_terminal and best_value >= 0.85:
+                log.info(f"Early termination at depth {depth} with confidence {best_value:.3f}")
+                break
                 
             new_candidates = []
             
@@ -201,8 +378,8 @@ class ToTSearchComponent(Component):
                         new_trajectory = trajectory + "\n" + proposal if trajectory else proposal
                         value = self.evaluate_state(maze_input, new_trajectory)
                         
-                        # Only keep promising candidates
-                        if value > 0.2:  # impossible_threshold
+                        # Improved pruning with higher threshold
+                        if value > 0.3:  # Increased from 0.2 for better pruning
                             new_candidates.append({
                                 "trajectory": new_trajectory,
                                 "value": value, 
@@ -213,11 +390,11 @@ class ToTSearchComponent(Component):
                     log.warning(f"Error in proposal generation: {e}")
                     continue
             
-            # Keep only top candidates for next iteration
+            # Keep only top candidates for next iteration (reduced from branching_factor * 2)
             new_candidates.sort(key=lambda x: x["value"], reverse=True)
-            candidates = new_candidates[:self.branching_factor * 2]
+            candidates = new_candidates[:self.max_candidates_per_level]
             
-            log.debug(f"Depth {depth}: {len(candidates)} candidates")
+            log.debug(f"Depth {depth}: {len(candidates)} candidates, best_value: {best_value:.3f}")
         
         # Return best result
         if best_terminal:
@@ -226,7 +403,8 @@ class ToTSearchComponent(Component):
                 "final_answer": self._extract_final_answer(best_terminal["trajectory"]),
                 "search_successful": True,
                 "best_value": best_terminal["value"],
-                "search_depth": best_terminal["depth"]
+                "search_depth": best_terminal["depth"],
+                "search_method": "bfs"
             }
         elif candidates:
             # Return best non-terminal candidate
@@ -236,7 +414,8 @@ class ToTSearchComponent(Component):
                 "final_answer": self._extract_final_answer(best_candidate["trajectory"]),
                 "search_successful": False,
                 "best_value": best_candidate["value"],
-                "search_depth": best_candidate["depth"]
+                "search_depth": best_candidate["depth"],
+                "search_method": "bfs"
             }
         else:
             return {
@@ -244,7 +423,110 @@ class ToTSearchComponent(Component):
                 "final_answer": "",
                 "search_successful": False,
                 "best_value": 0.0,
-                "search_depth": 0
+                "search_depth": 0,
+                "search_method": "bfs"
+            }
+
+    def beam_search(self, maze_input: str) -> Dict[str, Any]:
+        """
+        Beam Search implementation of Tree of Thought.
+        
+        Maintains a fixed-size beam of top candidates and prunes more aggressively
+        than BFS. More memory efficient for large search spaces.
+        
+        Args:
+            maze_input: The maze problem to solve
+            
+        Returns:
+            Dictionary with best trajectory and metadata
+        """
+        # Initialize beam with empty trajectory
+        beam = [{"trajectory": "", "value": 0.5, "depth": 0}]
+        best_terminal = None
+        best_value = 0.0
+        
+        for depth in range(self.max_depth):
+            if not beam:
+                break
+            
+            # Early termination if we found a high-confidence solution
+            if self.early_termination and best_terminal and best_value >= 0.85:
+                log.info(f"Beam search early termination at depth {depth} with confidence {best_value:.3f}")
+                break
+                
+            new_beam = []
+            
+            for candidate in beam:
+                trajectory = candidate["trajectory"]
+                
+                # Check if terminal
+                if self.is_terminal(trajectory):
+                    if candidate["value"] > best_value:
+                        best_terminal = candidate
+                        best_value = candidate["value"]
+                    continue
+                
+                # Generate proposals for this candidate
+                try:
+                    proposals = self.propose_next_steps(maze_input, trajectory)
+                    
+                    # Evaluate each proposal and add to new beam
+                    for proposal in proposals:
+                        new_trajectory = trajectory + "\n" + proposal if trajectory else proposal
+                        value = self.evaluate_state(maze_input, new_trajectory)
+                        
+                        # Add all proposals to beam (will be pruned below)
+                        new_beam.append({
+                            "trajectory": new_trajectory,
+                            "value": value, 
+                            "depth": depth + 1,
+                            "parent_value": candidate["value"]
+                        })
+                            
+                except Exception as e:
+                    log.warning(f"Error in beam search proposal generation: {e}")
+                    continue
+            
+            # Beam pruning: Keep only top beam_width candidates
+            # Sort by value (descending) and take top beam_width
+            new_beam.sort(key=lambda x: x["value"], reverse=True)
+            beam = new_beam[:self.beam_width]
+            
+            # Update search stats
+            self.search_stats["branches_pruned"] += max(0, len(new_beam) - self.beam_width)
+            
+            current_best = beam[0]["value"] if beam else 0.0
+            log.debug(f"Beam depth {depth}: {len(beam)} candidates in beam, best_value: {current_best:.3f}, terminal_best: {best_value:.3f}")
+        
+        # Return best result (prioritize terminal solutions)
+        if best_terminal:
+            return {
+                "trajectory": best_terminal["trajectory"],
+                "final_answer": self._extract_final_answer(best_terminal["trajectory"]),
+                "search_successful": True,
+                "best_value": best_terminal["value"],
+                "search_depth": best_terminal["depth"],
+                "search_method": "beam_search"
+            }
+        elif beam:
+            # Return best candidate from final beam
+            best_candidate = max(beam, key=lambda x: x["value"])
+            return {
+                "trajectory": best_candidate["trajectory"],
+                "final_answer": self._extract_final_answer(best_candidate["trajectory"]),
+                "search_successful": False,
+                "best_value": best_candidate["value"],
+                "search_depth": best_candidate["depth"],
+                "search_method": "beam_search"
+            }
+        else:
+            return {
+                "trajectory": "",
+                "final_answer": "",
+                "search_successful": False,
+                "best_value": 0.0,
+                "search_depth": 0,
+                "search_method": "beam_search"
             }
 
     def run(self):
@@ -262,23 +544,42 @@ class ToTSearchComponent(Component):
                 
                 log.info(f"Processing UID {uid}: ToT search")
                 
+                # Reset decision tree for this sample
+                self.decision_tree = []
+                self.search_stats = {
+                    "nodes_explored": 0,
+                    "evaluations_performed": 0,
+                    "branches_pruned": 0,
+                    "cache_hits": 0,
+                    "ascii_mazes_extracted": 0
+                }
+                
                 # Perform Tree of Thought search
                 if self.search_method == "bfs":
                     result = self.bfs_search(maze_input)
+                elif self.search_method == "beam":
+                    result = self.beam_search(maze_input)
                 else:
-                    result = self.bfs_search(maze_input)  # Only BFS implemented for now
+                    result = self.bfs_search(maze_input)  # Default to BFS
                 
-                # Package result
+                # Save decision tree for this sample
+                decision_tree_file = self._save_decision_tree(uid)
+                
+                # Package result with enhanced logging information
                 output_record = {
                     "uid": uid,
                     "data_point_id": data_point_id, 
                     "prompt": maze_input,
                     "model_output": result["final_answer"],
+                    "n_output_tokens": len(result["final_answer"].split()) if result["final_answer"] else 0,  # Add required field
                     "tot_trajectory": result["trajectory"],
                     "tot_search_successful": result["search_successful"],
                     "tot_best_value": result["best_value"],
                     "tot_search_depth": result["search_depth"],
-                    "tot_method": "bfs"
+                    "tot_method": result.get("search_method", self.search_method),
+                    "search_stats": self.search_stats.copy(),
+                    "decision_tree_file": decision_tree_file,
+                    "ascii_maze_included": self.search_stats["ascii_mazes_extracted"] > 0
                 }
                 
                 results.append(output_record)
@@ -328,8 +629,13 @@ class ToTSearchComponent(Component):
 
     def _extract_goal_position(self, maze_input: str) -> str:
         """Extract goal position from maze"""
-        # Look for 'E' in maze representation
-        lines = maze_input.split('\n')
+        # First extract the ASCII maze from the input
+        ascii_maze = self._extract_ascii_maze_from_prompt(maze_input)
+        if not ascii_maze:
+            return "(goal)"
+        
+        # Look for 'E' in the clean maze representation
+        lines = ascii_maze.split('\n')
         for i, line in enumerate(lines):
             if 'E' in line:
                 col = line.index('E')

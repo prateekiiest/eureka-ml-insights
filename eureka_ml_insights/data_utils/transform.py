@@ -108,12 +108,13 @@ class SamplerTransform(DFTransformBase):
     stratify_by: List[str] = None
 
     def transform(self, df: pd.DataFrame) -> pd.DataFrame:
+        sample_count = int(self.sample_count)  # Ensure sample_count is an integer
         if self.stratify_by:
             return df.groupby(self.stratify_by, group_keys=False).apply(
-                lambda x: x.sample(n=self.sample_count, random_state=self.random_seed)
+                lambda x: x.sample(n=sample_count, random_state=self.random_seed)
             )
         else:
-            return df.sample(n=self.sample_count, random_state=self.random_seed)
+            return df.sample(n=sample_count, random_state=self.random_seed)
 
 
 @dataclass

@@ -43,6 +43,7 @@ from eureka_ml_insights.data_utils import (
     MultiplyTransform,
     SequenceTransform,
     RegexTransform,
+    SamplerTransform,
 )
 from eureka_ml_insights.metrics import (
     SubstringExistsMatch,
@@ -786,7 +787,9 @@ class MAZE_TOT_SEARCH_PIPELINE(ExperimentConfig):
         self, model_config: ModelConfig, resume_from: str = None, **kwargs
     ) -> PipelineConfig:
         
-        # Configure the data processing component (no multiplication needed for ToT)
+        # Configure the data processing component with limited samples
+        limit = kwargs.get("limit", 10)  # Default to 10 samples
+        
         self.data_processing_comp = PromptProcessingConfig(
             component_type=PromptProcessing,
             data_reader_config=DataSetConfig(
@@ -795,7 +798,7 @@ class MAZE_TOT_SEARCH_PIPELINE(ExperimentConfig):
                     "path": "microsoft/VISION_LANGUAGE",
                     "split": "val_g10",
                     "tasks": "maze",
-                    # No transform - ToT search handles single instances
+                    "transform": SamplerTransform(sample_count=limit, random_seed=42),
                 },
             ),
             prompt_template_path=os.path.join(
@@ -823,10 +826,13 @@ class MAZE_TOT_SEARCH_PIPELINE(ExperimentConfig):
             output_dir=os.path.join(self.log_dir, "tot_search_output"),
         )
         
-        # Store ToT parameters as config attributes
-        self.tot_search_comp.branching_factor = int(kwargs.get("tot_branching_factor", 3))
-        self.tot_search_comp.max_depth = int(kwargs.get("tot_max_depth", 10))
+        # Store ToT parameters as config attributes - optimized defaults
+        self.tot_search_comp.branching_factor = int(kwargs.get("tot_branching_factor", 2))
+        self.tot_search_comp.max_depth = int(kwargs.get("tot_max_depth", 6))
         self.tot_search_comp.search_method = kwargs.get("tot_search_method", "bfs")
+        self.tot_search_comp.early_termination = kwargs.get("tot_early_termination", True)
+        self.tot_search_comp.cache_evaluations = kwargs.get("tot_cache_evaluations", True)
+        self.tot_search_comp.max_candidates_per_level = int(kwargs.get("tot_max_candidates_per_level", 3))
 
         # Post-process ToT search results: extract answers  
         self.preeval_data_post_processing_comp = DataProcessingConfig(

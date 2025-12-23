@@ -421,6 +421,18 @@ NVIDIA_QWEN2_5_7B_INSTRUCT_CONFIG = ModelConfig(
     },
 )
 
+NVIDIA_QWEN2_5_4B_INSTRUCT_CONFIG = ModelConfig(
+    DirectOpenAIModel,
+    {
+        "model_name": "qwen/qwen4b",
+        "base_url": "https://integrate.api.nvidia.com/v1",
+        "secret_key_params": NVIDIA_SECRET_KEY_PARAMS,
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "max_tokens": 15000,
+    },
+)
+
 NVIDIA_QWQ32B_CONFIG = ModelConfig(
     DirectOpenAIModel,
     {
@@ -447,7 +459,7 @@ QWEN4B_LOCAL_CONFIG = ModelConfig(
         # "ports": ["8000"],
         "temperature": 0.6,
         "top_p": 0.95,
-        "max_tokens": 2000,
+        "max_tokens": 15000,
         # optional: tensor/pipeline parallelism when starting vLLM
         # "tensor_parallel_size": 2,
     },

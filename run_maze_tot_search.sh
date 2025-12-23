@@ -35,27 +35,29 @@ cat > keys/keys.json << EOF
 EOF
 
 # Configuration
-MODEL_NAME="qwen/qwen2.5-7b-instruct"
+MODEL_NAME="qwen/qwen2.5-4b-instruct"
 API_BASE="https://integrate.api.nvidia.com/v1"
 BASE_LOG_DIR="./logs/MAZE_TOT_SEARCH"
-NUM_SAMPLES=${NUM_SAMPLES:-50}  # Default to 50 samples, override with NUM_SAMPLES=100
+NUM_SAMPLES=${NUM_SAMPLES:-10}  # Default to 10 samples for faster testing
 
 echo "Configuration:"
-echo "  Model: $MODEL_NAME"
+echo "  Model: $MODEL_NAME (4B - faster than 7B)"
 echo "  API Base: $API_BASE"
-echo "  Samples: $NUM_SAMPLES"
+echo "  Samples: $NUM_SAMPLES (much smaller for performance testing)"
 echo "  Log Directory: $BASE_LOG_DIR"
 echo ""
 
-# Tree of Thought Search Parameters
-BRANCHING_FACTOR=${TOT_BRANCHING_FACTOR:-3}
-MAX_DEPTH=${TOT_MAX_DEPTH:-10}
+# Tree of Thought Search Parameters - Optimized for Performance
+BRANCHING_FACTOR=${TOT_BRANCHING_FACTOR:-2}
+MAX_DEPTH=${TOT_MAX_DEPTH:-6}
 SEARCH_METHOD=${TOT_SEARCH_METHOD:-"bfs"}
 
-echo "ToT Search Parameters:"
-echo "  Branching Factor: $BRANCHING_FACTOR"
-echo "  Max Depth: $MAX_DEPTH"
+echo "ToT Search Parameters (Optimized):"
+echo "  Branching Factor: $BRANCHING_FACTOR (reduced from 3)"
+echo "  Max Depth: $MAX_DEPTH (reduced from 10)"
 echo "  Search Method: $SEARCH_METHOD"
+echo "  Early Termination: Enabled"
+echo "  Evaluation Caching: Enabled"
 echo ""
 
 echo "======================================================================"
@@ -64,7 +66,7 @@ echo "======================================================================"
 
 python main.py \
     --exp_config MAZE_TOT_SEARCH_PIPELINE \
-    --model_config NVIDIA_QWEN2_5_7B_INSTRUCT_CONFIG \    --model_name Qwen/Qwen2.5-7B-Instruct \    --exp_logdir $BASE_LOG_DIR \
+    --model_config NVIDIA_QWEN2_5_4B_INSTRUCT_CONFIG \    --model_name Qwen/Qwen2.5-4B-Instruct \    --exp_logdir $BASE_LOG_DIR \
     --tot_branching_factor $BRANCHING_FACTOR \
     --tot_max_depth $MAX_DEPTH \
     --tot_search_method $SEARCH_METHOD \
@@ -150,5 +152,6 @@ echo "To view detailed logs:"
 echo "  ls -la $BASE_LOG_DIR"
 echo ""
 echo "To run with different parameters:"
-echo "  TOT_BRANCHING_FACTOR=5 TOT_MAX_DEPTH=15 NUM_SAMPLES=100 ./run_maze_tot_search.sh"
+echo "  NUM_SAMPLES=5 ./run_maze_tot_search.sh                    # Even smaller test"
+echo "  NUM_SAMPLES=20 TOT_BRANCHING_FACTOR=1 ./run_maze_tot_search.sh  # Larger test"
 echo ""

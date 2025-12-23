@@ -18,7 +18,7 @@ Maze:
 ###########
 ```
 Input: Find path from S to E
-Answer: DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, RIGHT, RIGHT, UP, UP
+Answer: DOWN,DOWN,DOWN,DOWN, RIGHT,RIGHT, RIGHT,DOWN,DOWN, DOWN,RIGHT,RIGHT, UP
 
 Maze:
 ```
@@ -211,25 +211,35 @@ Possible next moves:
 
 # Value prompt - evaluating if current position can reach goal
 maze_value_prompt = '''Evaluate if current position can reach goal (sure/likely/impossible)
+
+Maze:
+```
+#########
+#S      #
+#  #### #
+#     # #
+##### # #
+#     #E#
+#########
+```
 (1,1) to (1,3)
-Direct path: RIGHT, RIGHT
+Path exists: RIGHT, RIGHT
 sure
 (1,1) to (2,2)
-Simple path: DOWN, RIGHT
+Path exists: DOWN, RIGHT
 sure
 (2,2) to (3,4)
 Path exists: DOWN, RIGHT, RIGHT
-Open spaces available
 sure
 (1,1) to (1,5) 
-Straight line: RIGHT, RIGHT, RIGHT, RIGHT
+Path exists: RIGHT, RIGHT, RIGHT, RIGHT
 sure
 (3,3) to (4,5)
 Distance reasonable, likely open path
 Multiple route options
 likely
-(2,1) to (4,4)
-Moderate distance, some obstacles expected
+(1,1) to (4,4)
+Partial Path exists, some obstacles expected
 Should have alternative routes
 likely
 (1,1) to (8,8) completely walled off
