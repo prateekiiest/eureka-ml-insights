@@ -342,6 +342,11 @@ class ExtractAnswerSpatialMapAndMaze(DFTransformBase):
 
     def transform(self, df: pd.DataFrame) -> pd.DataFrame:
         df[self.extracted_answer_column_name] = df.apply(
-            lambda x: extract_answer_from_text_map_and_maze(x[self.answer_column_name], x[self.extracted_options_column_name], x["is_valid"], self.match_first), axis=1
+            lambda x: extract_answer_from_text_map_and_maze(
+                x[self.answer_column_name], 
+                x[self.extracted_options_column_name], 
+                x.get("is_valid", True),  # Default to True if is_valid doesn't exist
+                self.match_first
+            ), axis=1
         )
         return df

@@ -10,7 +10,7 @@ echo "============================================================"
 echo ""
 
 # GPU Configuration - Use GPU 1
-export CUDA_VISIBLE_DEVICES="1"
+export CUDA_VISIBLE_DEVICES="0,1,2"
 echo "Using GPU: $CUDA_VISIBLE_DEVICES"
 
 # Set HuggingFace cache
@@ -34,8 +34,10 @@ nohup vllm serve $MODEL_PATH \
     --host 0.0.0.0 \
     --tensor-parallel-size 1 \
     --max-model-len 4096 \
-    --gpu-memory-utilization 0.4 \
+    --gpu-memory-utilization 0.6 \
     --enforce-eager \
+    --enable-prefix-caching \
+    --max-num-seqs 2 \
     > vllm_server_debug_enhanced.log 2>&1 &
 
 VLLM_PID=$!
@@ -57,7 +59,7 @@ done
 
 # Configuration for enhanced debug run
 BASE_LOG_DIR="./logs/MAZE_TOT_DEBUG_ENHANCED"
-NUM_SAMPLES=1
+NUM_SAMPLES=50
 
 echo ""
 echo "📋 Enhanced Debug Configuration:"
@@ -81,9 +83,9 @@ python main.py \
     --ports $VLLM_PORT \
     --num_servers 1 \
     --exp_logdir $BASE_LOG_DIR \
-    --tot_branching_factor 2 \
+    --tot_branching_factor 3 \
     --tot_max_depth 4 \
-    --tot_search_method bfs \
+    --tot_search_method beam \
     --tot_early_termination True \
     --tot_cache_evaluations True \
     --tot_max_candidates_per_level 2 \

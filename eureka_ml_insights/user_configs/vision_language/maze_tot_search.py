@@ -68,8 +68,13 @@ class MAZE_TOT_SEARCH_PIPELINE(ExperimentConfig):
     """
 
     def configure_pipeline(
-        self, model_config: ModelConfig, resume_from: str = None, **kwargs
+        self, resume_from: str = None, **kwargs
     ) -> PipelineConfig:
+        
+        # Extract model_config from kwargs
+        model_config = kwargs.get("model_config")
+        if model_config is None:
+            raise ValueError("model_config is required but not provided in kwargs")
         
         # Configure the data processing component with limited samples
         limit = kwargs.get("limit", 10)  # Default to 10 samples
@@ -80,8 +85,8 @@ class MAZE_TOT_SEARCH_PIPELINE(ExperimentConfig):
                 HFDataReader,
                 {
                     "path": "microsoft/VISION_LANGUAGE",
+                    "tasks": "maze_text_only",  # Use maze_text_only config for ASCII mazes
                     "split": "val_g10",
-                    "tasks": "maze",
                     "transform": SamplerTransform(sample_count=limit, random_seed=42),
                 },
             ),
@@ -93,16 +98,9 @@ class MAZE_TOT_SEARCH_PIPELINE(ExperimentConfig):
         )
 
         # Configure Tree of Thought search component
-        from eureka_ml_insights.core.tot_search import ToTSearchComponent, ToTSearchConfig
+        from eureka_ml_insights.core.tot_search import ToTSearchComponent
         
-        tot_config = ToTSearchConfig(
-            component_type=ToTSearchComponent,
-            branching_factor=int(kwargs.get("tot_branching_factor", 3)),
-            max_depth=int(kwargs.get("tot_max_depth", 10)),
-            search_method=kwargs.get("tot_search_method", "bfs"),
-        )
-        
-        self.tot_search_comp = ComponentConfig(
+        self.tot_search_comp = InferenceConfig(
             component_type=ToTSearchComponent,
             model_config=model_config,
             data_loader_config=DataSetConfig(
@@ -115,8 +113,16 @@ class MAZE_TOT_SEARCH_PIPELINE(ExperimentConfig):
                 },
             ),
             output_dir=os.path.join(self.log_dir, "tot_search_output"),
-            config=tot_config,
         )
+        
+        # Store ToT parameters as config attributes - optimized defaults
+        self.tot_search_comp.branching_factor = int(kwargs.get("tot_branching_factor", 2))
+        self.tot_search_comp.max_depth = int(kwargs.get("tot_max_depth", 4))
+        self.tot_search_comp.search_method = kwargs.get("tot_search_method", "beam")
+        self.tot_search_comp.beam_width = int(kwargs.get("tot_beam_width", 2))
+        self.tot_search_comp.early_termination = kwargs.get("tot_early_termination", True)
+        self.tot_search_comp.cache_evaluations = kwargs.get("tot_cache_evaluations", True)
+        self.tot_search_comp.max_candidates_per_level = int(kwargs.get("tot_max_candidates_per_level", 2))
 
         # Post-process ToT search results: extract answers  
         self.preeval_data_post_processing_comp = DataProcessingConfig(

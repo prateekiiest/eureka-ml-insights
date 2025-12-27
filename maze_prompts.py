@@ -186,31 +186,63 @@ Answer: RIGHT, RIGHT, RIGHT, RIGHT, RIGHT
 Input: {input}
 '''
 
-# 1-shot propose prompt
-maze_propose_prompt = '''Position: (1,1) in maze with walls
+# Tree of Thought propose prompt - generates candidate next moves
+maze_propose_prompt = '''
+Maze Navigation - Propose Next Moves
+
+IMPORTANT: All positions are already extracted and provided. Do NOT extract positions from the maze.
+Use the provided position information directly.
+
+Given the current state, propose the next possible moves. Consider the maze layout and current position.
+
+Example:
+Maze:
+```
+#########
+#S      #
+#  #### #
+#     # #
+##### # #
+#     #E#
+#########
+```
+PROVIDED Position Info:
+- Current Position: (1,1) 
+- Goal Position: (5,7)
+
 Possible next moves:
-UP - blocked by wall
-DOWN to (2,1) - open space
-LEFT - blocked by wall  
-RIGHT - blocked by wall
-Position: (3,2) in open corridor
+- UP: blocked by wall at (0,1)
+- DOWN to (2,1): open space, valid move
+- LEFT: blocked by wall at (1,0)  
+- RIGHT to (1,2): open space, valid move
+
+Current Position: (3,2), Goal: (5,7)
 Possible next moves:
-UP - blocked by wall
-DOWN - blocked by wall
-LEFT to (3,1) - open space
-RIGHT to (3,3) - open space
-Position: (2,3) near goal
-Possible next moves:
-UP to (1,3) - open space
-DOWN to (3,3) - open space
-LEFT to (2,2) - blocked by wall
-RIGHT to (2,4) - open space
-Position: {input}
+- UP to (2,2): open space, valid move
+- DOWN: blocked by wall at (4,2)
+- LEFT to (3,1): open space, valid move
+- RIGHT to (3,3): open space, valid move
+
+Now for your maze:
+{input}
+
+Propose 1-3 possible next moves from the current position, considering walls (#) and open spaces:
 Possible next moves:
 '''
 
-# Value prompt - evaluating if current position can reach goal
-maze_value_prompt = '''Evaluate if current position can reach goal (sure/likely/impossible)
+# Tree of Thought value prompt - evaluates state quality
+maze_value_prompt = '''⚠️  CRITICAL INSTRUCTION: POSITIONS ARE PRE-EXTRACTED - DO NOT EXTRACT THEM AGAIN!
+
+Evaluate State Quality - Can Current Position Reach Goal?
+
+🔴 STOP: All positions are already calculated and provided in the input above.
+🔴 DO NOT extract or figure out positions from the maze.
+🔴 USE ONLY the provided START POSITION, GOAL POSITION, and CURRENT POSITION.
+
+Your task: Analyze if the current position can reach the goal.
+Rate as: sure/likely/possible/unlikely/impossible
+
+Examples:
 
 Maze:
 ```
@@ -222,62 +254,75 @@ Maze:
 #     #E#
 #########
 ```
-(1,1) to (1,3)
-Path exists: RIGHT, RIGHT
-sure
-(1,1) to (2,2)
-Path exists: DOWN, RIGHT
-sure
-(2,2) to (3,4)
-Path exists: DOWN, RIGHT, RIGHT
-sure
-(1,1) to (1,5) 
-Path exists: RIGHT, RIGHT, RIGHT, RIGHT
-sure
-(3,3) to (4,5)
-Distance reasonable, likely open path
-Multiple route options
-likely
-(1,1) to (4,4)
-Partial Path exists, some obstacles expected
-Should have alternative routes
-likely
-(1,1) to (8,8) completely walled off
+PROVIDED Position Info:
+- Current Position: (1,1)  
+- Goal Position: (5,7)
+Analysis: Clear path exists RIGHT then DOWN
+Rating: sure
+
+PROVIDED Position Info:
+- Current Position: (3,3)
+- Goal Position: (5,7) 
+Analysis: Multiple routes available, moderate distance
+Rating: likely
+
+PROVIDED Position Info:
+- Current Position: (1,1)
+- Goal Position: (8,8) - completely walled section
+```
 ###
 #S#
+### 
+```
+Analysis: No exit from enclosed area, walls block all paths
+Rating: impossible
+
+Now evaluate this state:
+Rating: likely
+
+Current Position: (1,1), Goal: (8,8) - completely walled section
+```
 ###
-No exit from enclosed area
-impossible
-(2,2) to (6,6) with walls blocking all paths
-All directions blocked by walls
-No route possible
-impossible
+#S#
+### 
+```
+Analysis: No exit from enclosed area, walls block all paths
+Rating: impossible
+
+Now evaluate this state:
 {input}
+
+Consider the current position, goal position, maze layout, and any path taken so far.
+Rate the likelihood of reaching the goal from current state:
 '''
 
 # Value last step prompt - judging if the complete path is correct
-maze_value_last_step_prompt = '''Navigate through maze using directional moves (UP DOWN LEFT RIGHT) to reach goal. Given a maze and solution, judge if correct (sure/impossible).
-Maze: S##E (start at (0,0), goal at (0,3))
+maze_value_last_step_prompt = '''⚠️  CRITICAL: POSITIONS ARE PRE-EXTRACTED - DO NOT EXTRACT THEM AGAIN!
+
+Navigate through maze using directional moves (UP DOWN LEFT RIGHT) to reach goal. Given a maze and solution, judge if correct (sure/impossible).
+
+🔴 USE ONLY the provided position information above - do not extract positions from maze.
+Maze: ```S##E``` (start at (0,0), goal at (0,3))
 Solution: RIGHT, RIGHT, RIGHT
 Judge:
 sure
-Maze: S E (start at (0,0), goal at (0,2))
+Maze: ```S E``` (start at (0,0), goal at (0,1))
 Solution: RIGHT, RIGHT
 Judge:
 sure
-Maze: S-E (start at (0,0), goal at (0,2)) 
-Solution: RIGHT, RIGHT
+Maze: ```S  E``` (start at (0,0), goal at (0,2)) 
+Solution: RIGHT, RIGHT, RIGHT
 Judge:
 sure
-Maze: S##E (start at (0,0), goal at (0,3))
+Maze: ```S##E``` (start at (0,0), goal at (0,3))
 Solution: RIGHT, UP, RIGHT, DOWN
 Judge:
 impossible
-Maze: S E (start at (0,0), goal at (0,2))
+Maze: ```S E``` (start at (0,0), goal at (0,2))
 Solution: RIGHT, DOWN, RIGHT
 Judge:
 impossible
-Maze: S-E (start at (0,0), goal at (0,2))
+Maze: ```S  E``` (start at (0,0), goal at (0,2))
 Solution: LEFT, RIGHT, RIGHT, RIGHT
 Judge:
 impossible

@@ -16,7 +16,7 @@ echo ""
 if [ -n "${GPU_DEVICES:-}" ]; then
     export CUDA_VISIBLE_DEVICES="$GPU_DEVICES"
 else
-    export CUDA_VISIBLE_DEVICES="1"
+    export CUDA_VISIBLE_DEVICES="0,1,2"
 fi
 echo "Using GPUs (CUDA_VISIBLE_DEVICES): $CUDA_VISIBLE_DEVICES"
 
@@ -70,7 +70,7 @@ done
 MODEL_NAME="qwen/qwen4b"
 API_BASE="https://integrate.api.nvidia.com/v1"
 BASE_LOG_DIR="./logs/MAZE_TOT_DEBUG"
-NUM_SAMPLES=1  # Single sample for detailed analysis
+NUM_SAMPLES=50  # Single sample for detailed analysis
 DEBUG_LOG_FILE="debug_tot_analysis.log"
 
 echo "🔧 DEBUG Configuration:"
@@ -84,9 +84,9 @@ echo "  Port: $VLLM_PORT"
 echo ""
 
 # Fast Tree of Thought Search Parameters
-BRANCHING_FACTOR=${TOT_BRANCHING_FACTOR:-2}
+BRANCHING_FACTOR=${TOT_BRANCHING_FACTOR:-3}
 MAX_DEPTH=${TOT_MAX_DEPTH:-4}
-SEARCH_METHOD=${TOT_SEARCH_METHOD:-"bfs"}
+SEARCH_METHOD=${TOT_SEARCH_METHOD:-"beam"}
 
 echo "🌲 DEBUG ToT Search Parameters:"
 echo "  Branching Factor: $BRANCHING_FACTOR (thoughts per step)"

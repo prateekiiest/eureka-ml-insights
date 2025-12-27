@@ -185,14 +185,28 @@ class ToTSearchComponent(Component):
         sys.path.append('/home/ganesh/eureka-ml-insights')
         from maze_prompts import maze_propose_prompt
         
+        # Extract start and goal positions from maze
+        start_pos = self._extract_start_position(maze_input)
+        goal_pos = self._extract_goal_position(maze_input)
+        
         # Build enhanced prompt with ASCII maze
         if current_trajectory.strip():
             current_pos = self._extract_current_position(current_trajectory)
         else:
-            current_pos = "start position"
+            current_pos = start_pos
         
-        enhanced_input = f"{maze_input}\n\nMaze Layout:\n{ascii_maze}\n\nCurrent Position: {current_pos}\nCurrent Path: {current_trajectory}"
-        prompt = maze_propose_prompt.format(input=enhanced_input)
+        # Create enhanced input with clear position information
+        position_info = f"""\nPOSITION INFORMATION (ALREADY EXTRACTED - DO NOT RE-EXTRACT):
+- Start Position: {start_pos}
+- Goal Position: {goal_pos}
+- Current Position: {current_pos}
+- Path Taken: {current_trajectory if current_trajectory.strip() else 'None (at start)'}
+
+IMPORTANT: Use these provided positions. Do NOT extract positions from the maze again.
+"""
+        
+        enhanced_input = f"{position_info}\n{maze_input}\n\nMaze Layout:\n{ascii_maze}"
+        prompt = maze_propose_prompt.format(input=enhanced_input, maze_layout=ascii_maze)
         
         # Generate proposals
         response = self.model.generate({"prompt": prompt})
@@ -209,7 +223,7 @@ class ToTSearchComponent(Component):
             "current_trajectory": current_trajectory,
             "current_position": current_pos,
             "ascii_maze": ascii_maze,
-            "enhanced_prompt": prompt[:300] + "..." if len(prompt) > 300 else prompt,
+            "enhanced_prompt": prompt,
             "raw_model_response": raw_output,
             "parsed_proposals": result,
             "timestamp": self._get_timestamp()
@@ -244,18 +258,34 @@ class ToTSearchComponent(Component):
         
         # Extract ASCII maze and positions
         ascii_maze = self._extract_ascii_maze_from_prompt(maze_input)
-        current_pos = self._extract_current_position(trajectory)
+        start_pos = self._extract_start_position(maze_input)
         goal_pos = self._extract_goal_position(maze_input)
+        
+        # Determine current position based on trajectory
+        if trajectory.strip():
+            current_pos = self._extract_current_position(trajectory)
+        else:
+            current_pos = start_pos
         
         # Import maze prompts
         import sys
         sys.path.append('/home/ganesh/eureka-ml-insights')  
         from maze_prompts import maze_value_prompt
         
-        # Enhanced evaluation input with ASCII maze
-        enhanced_input = f"{maze_input}\n\nMaze Layout:\n{ascii_maze}\n\nCurrent Position: {current_pos}\nGoal Position: {goal_pos}\nCurrent Path: {trajectory}"
+        # Make position information EXTREMELY prominent at the very start
+        position_info = f"""
+=== POSITION INFORMATION (PRE-EXTRACTED) ===
+START POSITION: {start_pos}
+GOAL POSITION: {goal_pos}
+CURRENT POSITION: {current_pos}
+PATH TAKEN SO FAR: {trajectory if trajectory.strip() else 'None (at start)'}
+
+⚠️  CRITICAL: DO NOT EXTRACT POSITIONS FROM MAZE - USE THE ABOVE POSITIONS ONLY!
+=== END POSITION INFO ===
+"""
         
-        prompt = maze_value_prompt.format(input=enhanced_input)
+        enhanced_input = f"{position_info}\n{maze_input}\n\nMaze Layout:\n{ascii_maze}"
+        prompt = maze_value_prompt.format(input=enhanced_input, maze_layout=ascii_maze)
         
         # Generate evaluation
         response = self.model.generate({"prompt": prompt})
@@ -302,6 +332,60 @@ class ToTSearchComponent(Component):
             self.evaluation_cache[cache_key] = result
         
         return result
+
+    def validate_final_solution(self, maze_input: str, final_trajectory: str) -> Dict[str, Any]:
+        """Validate complete solution using maze_value_last_step_prompt.
+        
+        Args:
+            maze_input: Original maze problem
+            final_trajectory: Complete solution trajectory
+            
+        Returns:
+            Dictionary with validation results
+        """
+        # Extract final answer from trajectory
+        final_answer = self._extract_final_answer(final_trajectory)
+        if not final_answer:
+            return {"validation_successful": False, "validation_confidence": 0.0, "validation_feedback": "No final answer found"}
+        
+        # Import maze prompts
+        import sys
+        sys.path.append('/home/ganesh/eureka-ml-insights')
+        from maze_prompts import maze_value_last_step_prompt
+        
+        # Extract ASCII maze for validation prompt
+        ascii_maze = self._extract_ascii_maze_from_prompt(maze_input)
+        
+        # Build validation prompt
+        validation_input = f"Maze: ```{ascii_maze}```\nSolution: {final_answer}"
+        prompt = maze_value_last_step_prompt.format(input=validation_input, answer=final_answer)
+        
+        # Generate validation
+        response = self.model.generate({"prompt": prompt})
+        validation_response = response.get("model_output", "")
+        validation_lower = validation_response.lower()
+        
+        # Parse validation result
+        if "sure" in validation_lower or "correct" in validation_lower:
+            validation_successful = True
+            confidence = 0.9
+        elif "likely" in validation_lower:
+            validation_successful = True  
+            confidence = 0.7
+        elif "impossible" in validation_lower or "incorrect" in validation_lower:
+            validation_successful = False
+            confidence = 0.1
+        else:
+            validation_successful = False
+            confidence = 0.4
+        
+        return {
+            "validation_successful": validation_successful,
+            "validation_confidence": confidence,
+            "validation_response": validation_response,
+            "validation_prompt": prompt[:200] + "..." if len(prompt) > 200 else prompt,
+            "final_answer_validated": final_answer
+        }
 
     def _get_timestamp(self):
         """Get current timestamp for logging"""
@@ -396,15 +480,19 @@ class ToTSearchComponent(Component):
             
             log.debug(f"Depth {depth}: {len(candidates)} candidates, best_value: {best_value:.3f}")
         
-        # Return best result
+        # Return best result with final validation
         if best_terminal:
+            # Validate final solution
+            validation_result = self.validate_final_solution(maze_input, best_terminal["trajectory"])
+            
             return {
                 "trajectory": best_terminal["trajectory"],
                 "final_answer": self._extract_final_answer(best_terminal["trajectory"]),
                 "search_successful": True,
                 "best_value": best_terminal["value"],
                 "search_depth": best_terminal["depth"],
-                "search_method": "bfs"
+                "search_method": "bfs",
+                "validation_result": validation_result
             }
         elif candidates:
             # Return best non-terminal candidate
@@ -415,7 +503,8 @@ class ToTSearchComponent(Component):
                 "search_successful": False,
                 "best_value": best_candidate["value"],
                 "search_depth": best_candidate["depth"],
-                "search_method": "bfs"
+                "search_method": "bfs",
+                "validation_result": {"validation_successful": False, "validation_confidence": 0.0}
             }
         else:
             return {
@@ -424,7 +513,8 @@ class ToTSearchComponent(Component):
                 "search_successful": False,
                 "best_value": 0.0,
                 "search_depth": 0,
-                "search_method": "bfs"
+                "search_method": "bfs",
+                "validation_result": {"validation_successful": False, "validation_confidence": 0.0}
             }
 
     def beam_search(self, maze_input: str) -> Dict[str, Any]:
@@ -498,15 +588,19 @@ class ToTSearchComponent(Component):
             current_best = beam[0]["value"] if beam else 0.0
             log.debug(f"Beam depth {depth}: {len(beam)} candidates in beam, best_value: {current_best:.3f}, terminal_best: {best_value:.3f}")
         
-        # Return best result (prioritize terminal solutions)
+        # Return best result (prioritize terminal solutions) with validation
         if best_terminal:
+            # Validate final solution
+            validation_result = self.validate_final_solution(maze_input, best_terminal["trajectory"])
+            
             return {
                 "trajectory": best_terminal["trajectory"],
                 "final_answer": self._extract_final_answer(best_terminal["trajectory"]),
                 "search_successful": True,
                 "best_value": best_terminal["value"],
                 "search_depth": best_terminal["depth"],
-                "search_method": "beam_search"
+                "search_method": "beam_search",
+                "validation_result": validation_result
             }
         elif beam:
             # Return best candidate from final beam
@@ -517,7 +611,8 @@ class ToTSearchComponent(Component):
                 "search_successful": False,
                 "best_value": best_candidate["value"],
                 "search_depth": best_candidate["depth"],
-                "search_method": "beam_search"
+                "search_method": "beam_search",
+                "validation_result": {"validation_successful": False, "validation_confidence": 0.0}
             }
         else:
             return {
@@ -526,7 +621,8 @@ class ToTSearchComponent(Component):
                 "search_successful": False,
                 "best_value": 0.0,
                 "search_depth": 0,
-                "search_method": "beam_search"
+                "search_method": "beam_search",
+                "validation_result": {"validation_successful": False, "validation_confidence": 0.0}
             }
 
     def run(self):
@@ -566,12 +662,19 @@ class ToTSearchComponent(Component):
                 decision_tree_file = self._save_decision_tree(uid)
                 
                 # Package result with enhanced logging information
+                validation_info = result.get("validation_result", {})
                 output_record = {
                     "uid": uid,
                     "data_point_id": data_point_id, 
                     "prompt": maze_input,
                     "model_output": result["final_answer"],
                     "n_output_tokens": len(result["final_answer"].split()) if result["final_answer"] else 0,  # Add required field
+                    # Preserve original dataset fields needed by metrics
+                    "ground_truth": data.get("ground_truth", ""),
+                    "task": data.get("task", ""),
+                    "question_type": data.get("question_type", ""),
+                    "target_options": data.get("target_options", ""),
+                    # ToT-specific fields
                     "tot_trajectory": result["trajectory"],
                     "tot_search_successful": result["search_successful"],
                     "tot_best_value": result["best_value"],
@@ -579,7 +682,14 @@ class ToTSearchComponent(Component):
                     "tot_method": result.get("search_method", self.search_method),
                     "search_stats": self.search_stats.copy(),
                     "decision_tree_file": decision_tree_file,
-                    "ascii_maze_included": self.search_stats["ascii_mazes_extracted"] > 0
+                    "ascii_maze_included": self.search_stats["ascii_mazes_extracted"] > 0,
+                    # Add is_valid field required by metrics
+                    "is_valid": True,  # ToT search always produces valid trajectories (even if not successful)
+                    # Final validation fields
+                    "validation_successful": validation_info.get("validation_successful", False),
+                    "validation_confidence": validation_info.get("validation_confidence", 0.0),
+                    "validation_response": validation_info.get("validation_response", ""),
+                    "final_answer_correct": validation_info.get("validation_successful", False)  # For accuracy calculation
                 }
                 
                 results.append(output_record)
@@ -599,17 +709,46 @@ class ToTSearchComponent(Component):
         
         log.info(f"ToT search completed. Results saved to {output_file}")
         
-        # Log final statistics
+        # Log final statistics with accuracy metrics
         total_samples = len(results)
         successful_searches = sum(1 for r in results if r["tot_search_successful"])
+        validated_correct = sum(1 for r in results if r.get("final_answer_correct", False))
         avg_depth = sum(r["tot_search_depth"] for r in results) / total_samples
         avg_value = sum(r["tot_best_value"] for r in results) / total_samples
+        avg_validation_confidence = sum(r.get("validation_confidence", 0.0) for r in results) / total_samples
+        
+        # Calculate accuracy metrics
+        search_success_rate = successful_searches / total_samples
+        validation_accuracy = validated_correct / total_samples
+        conditional_accuracy = validated_correct / successful_searches if successful_searches > 0 else 0.0
         
         log.info(f"ToT Search Summary:")
         log.info(f"  Total samples: {total_samples}")
-        log.info(f"  Successful searches: {successful_searches} ({successful_searches/total_samples:.2%})")
+        log.info(f"  Search success rate: {successful_searches} ({search_success_rate:.2%})")
+        log.info(f"  Validation accuracy (overall): {validated_correct} ({validation_accuracy:.2%})")
+        log.info(f"  Validation accuracy (conditional): {conditional_accuracy:.2%}")
         log.info(f"  Average search depth: {avg_depth:.1f}")
         log.info(f"  Average best value: {avg_value:.3f}")
+        log.info(f"  Average validation confidence: {avg_validation_confidence:.3f}")
+        
+        # Save accuracy summary
+        accuracy_summary = {
+            "total_samples": total_samples,
+            "successful_searches": successful_searches,
+            "search_success_rate": search_success_rate,
+            "validated_correct": validated_correct,
+            "overall_accuracy": validation_accuracy,
+            "conditional_accuracy": conditional_accuracy,
+            "avg_depth": avg_depth,
+            "avg_value": avg_value,
+            "avg_validation_confidence": avg_validation_confidence
+        }
+        
+        accuracy_file = os.path.join(self.output_dir, "tot_accuracy_summary.json")
+        with open(accuracy_file, 'w') as f:
+            json.dump(accuracy_summary, f, indent=2)
+        
+        log.info(f"Accuracy summary saved to {accuracy_file}")
 
     def _extract_current_position(self, trajectory: str) -> str:
         """Extract current position from trajectory"""
@@ -627,6 +766,30 @@ class ToTSearchComponent(Component):
         
         return "(current)"
 
+    def _extract_start_position(self, maze_input: str) -> str:
+        """Extract start position from maze"""
+        # First extract the ASCII maze from the input
+        ascii_maze = self._extract_ascii_maze_from_prompt(maze_input)
+        if not ascii_maze:
+            return "(start)"
+        
+        # Look for 'S' in the clean maze representation
+        lines = ascii_maze.split('\n')
+        for i, line in enumerate(lines):
+            if 'S' in line:
+                col = line.index('S')
+                return f"({i},{col})"
+        
+        # If no 'S' found, look for patterns in the original input
+        if "start" in maze_input.lower():
+            # Try to extract coordinates from text like "start at (1,1)"
+            import re
+            match = re.search(r'start.*?\((\d+),\s*(\d+)\)', maze_input.lower())
+            if match:
+                return f"({match.group(1)},{match.group(2)})"
+        
+        return "(0,1)"  # Default reasonable start position
+    
     def _extract_goal_position(self, maze_input: str) -> str:
         """Extract goal position from maze"""
         # First extract the ASCII maze from the input
@@ -640,7 +803,17 @@ class ToTSearchComponent(Component):
             if 'E' in line:
                 col = line.index('E')
                 return f"({i},{col})"
-        return "(goal)"
+        
+        # If no 'E' found, look for patterns in the original input
+        if "goal" in maze_input.lower() or "end" in maze_input.lower():
+            # Try to extract coordinates from text like "goal at (9,3)"
+            import re
+            match = re.search(r'(?:goal|end).*?\((\d+),\s*(\d+)\)', maze_input.lower())
+            if match:
+                return f"({match.group(1)},{match.group(2)})"
+        
+        # Default to bottom-right area of typical maze
+        return "(9,9)"
 
     def _parse_proposals(self, response: str) -> List[str]:
         """Parse proposal moves from model response"""

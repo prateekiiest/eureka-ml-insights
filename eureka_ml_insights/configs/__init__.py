@@ -1,5 +1,6 @@
 from .config import (
     AggregatorConfig,
+    ComponentConfig,
     DataJoinConfig,
     DataProcessingConfig,
     DataSetConfig,
@@ -18,6 +19,7 @@ __all__ = [
     ModelConfig,
     MetricConfig,
     AggregatorConfig,
+    ComponentConfig,
     DataJoinConfig,
     DataUnionConfig,
     DataProcessingConfig,
